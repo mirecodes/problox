@@ -84,6 +84,10 @@ export interface LogItem {
   parts?: [string, number, number][];
   /** user-entered (Food Chat) content: shown as written, never machine-translated */
   c?: boolean;
+  /** block id for menu blocks: names are shown from food.<id>.* in the chosen language */
+  id?: string;
+  /** units added when a skipped meal was spread over this block (last entry of parts) */
+  u?: number;
 }
 export interface DayLog {
   date: string;

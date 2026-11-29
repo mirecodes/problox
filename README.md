@@ -61,10 +61,12 @@ Calls are counted per user in the `food_quota` table. A window opens at the user
 
 ```
 api/food.ts            Edge function: Food Chat → Anthropic
+api/_prompts/          Claude prompts, one file per language, plus the shared answer format
 supabase/schema.sql    tables + row level security
 src/data/meals.ts      meal blocks, ingredients, goals, tips, pack splits
 src/data/icons.json    Microsoft Fluent Emoji SVGs (MIT)
-src/i18n.ts            Korean → English translation (Korean is the source language)
+src/i18n/              UI text: en.json (skeleton), ko/ja/zh/de/fr.json — rules in docs/i18n.md
+scripts/check-i18n.mjs compares every language with English (part of npm test)
 src/lib/calc.ts        targets, skip redistribution, strategy, log building
 src/lib/store.ts       Supabase / localStorage storage
 src/state.tsx          app state and actions

@@ -1,6 +1,8 @@
 import ICONS from "../data/icons.json";
+import type { Vars } from "../i18n";
+import { addUnit } from "../lib/calc";
 import { useAppState } from "../state";
-import type { MealKey } from "../types";
+import type { Block, LogItem, MealKey } from "../types";
 
 const IC = ICONS as Record<string, string>;
 
@@ -43,10 +45,24 @@ export function EatToggle({ k, skipped, label }: { k: MealKey; skipped: boolean;
   const { actions, t } = useAppState();
   return (
     <div className="eat" role="group" aria-label={label}>
-      <button aria-pressed={!skipped} onClick={() => actions.setSkip(k, false)}>{t("먹기")}</button>
-      <button aria-pressed={skipped} onClick={() => actions.setSkip(k, true)}>{t("건너뛰기")}</button>
+      <button aria-pressed={!skipped} onClick={() => actions.setSkip(k, false)}>{t("common.eat")}</button>
+      <button aria-pressed={skipped} onClick={() => actions.setSkip(k, true)}>{t("common.skip")}</button>
     </div>
   );
+}
+
+/** a block's name or description in the UI language; Food Chat cards show what the user wrote */
+export const foodText = (t: (k: string) => string, it: Block, f: "name" | "desc") => (it.custom ? it[f] : t(`food.${it.id}.${f}`));
+
+/** one logged meal's name and ingredient lines in the UI language; older logs and Food Chat cards show the stored text */
+export function logText(t: (k: string, v?: Vars) => string, i: LogItem) {
+  const parts = i.parts ?? [];
+  if (!i.id || i.c) return { name: i.n ?? "", parts: parts.map((p) => p[0]) };
+  const count = parts.length - (i.u ? 1 : 0);
+  return {
+    name: t(`food.${i.id}.name`),
+    parts: parts.map((_, j) => (j < count ? t(`food.${i.id}.part${j}`) : `+ ${t(addUnit(i.id!).k)} ×${i.u}`)),
+  };
 }
 
 export const Chevron = () => (

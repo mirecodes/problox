@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { tr, type Lang } from "./i18n";
+import { isLang, tr, type Lang, type Vars } from "./i18n";
 import { DEVICE_TZ, planToLog, setTimeZone, targets, today, validTz, wallNow } from "./lib/calc";
 import { cloudStore, KEYS, localStore, migrateLocal, readLocal, supabase, writeLocal, type Store } from "./lib/store";
 import type { Block, ChatMsg, DayLog, DayState, GoalKey, MealKey, ModeKey, PlanSync, Profile, Tab, Theme } from "./types";
@@ -14,7 +14,9 @@ interface Prefs {
   /** region (IANA time zone): when the day resets, independent of language */
   tz: string;
 }
-const DEFAULT_PREFS: Prefs = { theme: null, lang: "ko", tab: "plan", mode: "pre", goal: "lean", tz: DEVICE_TZ };
+// a first visit starts in the browser's language when the app has it, otherwise English
+const browserLang = typeof navigator !== "undefined" ? navigator.language.slice(0, 2) : "";
+const DEFAULT_PREFS: Prefs = { theme: null, lang: isLang(browserLang) ? browserLang : "en", tab: "plan", mode: "pre", goal: "lean", tz: DEVICE_TZ };
 // before anything reads today(): the stored region decides which day it is
 setTimeZone(readLocal<Partial<Prefs>>(KEYS.prefs, {}).tz);
 /** how many days back (besides today) the Plan tab can reopen and edit */
@@ -32,7 +34,10 @@ function loadChat(): { date: string; msgs: ChatMsg[] } {
 }
 
 function useApp() {
-  const [prefs, setPrefs] = useState<Prefs>(() => ({ ...DEFAULT_PREFS, ...readLocal<Partial<Prefs>>(KEYS.prefs, {}) }));
+  const [prefs, setPrefs] = useState<Prefs>(() => {
+    const p = { ...DEFAULT_PREFS, ...readLocal<Partial<Prefs>>(KEYS.prefs, {}) };
+    return isLang(p.lang) ? p : { ...p, lang: DEFAULT_PREFS.lang };
+  });
   const [day, setDay] = useState<DayState>(loadDay);
   const [chat, setChat] = useState(loadChat);
   const [profile, setProfileState] = useState<Profile>(() => ({ ...DEFAULT_PROFILE, ...readLocal<Partial<Profile>>(KEYS.profile, {}) }));
@@ -52,7 +57,8 @@ function useApp() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  const t = useCallback((s: string) => tr(s, prefs.lang), [prefs.lang]);
+  /** UI text by key (src/i18n/*.json), e.g. t("plan.pickBlock") or t("common.shortG", { n: 12 }) */
+  const t = useCallback((key: string, vars?: Vars) => tr(prefs.lang, key, vars), [prefs.lang]);
   const tg = useMemo(() => targets(profile, prefs.goal), [profile, prefs.goal]);
 
   /* persistence of browser-only state */

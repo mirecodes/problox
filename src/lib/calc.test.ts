@@ -25,7 +25,7 @@ describe("targets", () => {
 describe("skip redistribution", () => {
   it("leaves the plan alone with no skips", () => {
     const P = plan(day([]), 150, morning);
-    expect(P.note).toBe("");
+    expect(P.note).toBeNull();
     expect(P.ord.every((k) => P.res[k].addG === 0)).toBe(true);
   });
 
@@ -33,14 +33,14 @@ describe("skip redistribution", () => {
     const P = plan(day(["b"]), 150, morning);
     expect(P.res.b.skipped).toBe(true);
     expect([P.res.l.addG, P.res.d.addG, P.res.e.addG]).toEqual([11, 13, 11]);
-    expect(P.note).toContain("144g");
-    expect(P.note).toContain("못 채웠지만");
+    // 144g expected; the 50g cap leaves 6g of the 150g goal uncovered
+    expect(P.note).toMatchObject({ k: "note.skip.spreadShort", v: { total: 144, short: 6 } });
   });
 
   it("adds nothing when the rest already meets the goal", () => {
     const P = plan(day(["b"]), 100, morning);
     expect(P.ord.every((k) => P.res[k].addG === 0)).toBe(true);
-    expect(P.note).toContain("목표를 넘어요");
+    expect(P.note).toEqual({ k: "note.skip.enough" });
   });
 });
 

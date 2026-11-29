@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "node scripts/check-i18n.mjs && vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",

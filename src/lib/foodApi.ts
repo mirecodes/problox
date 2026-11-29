@@ -40,7 +40,7 @@ async function call<T>(body: object): Promise<T> {
 
 export const askLog = (b: { text: string; image?: string; lang: string; hour: number; cards: unknown[] }) =>
   call<LogAnswer>({ mode: "log", ...b });
-export const askRecalc = (cards: unknown[]) => call<RecalcAnswer>({ mode: "recalc", cards });
+export const askRecalc = (cards: unknown[], lang: string) => call<RecalcAnswer>({ mode: "recalc", lang, cards });
 
 /** shrink a photo to ≤1024px JPEG before upload */
 export function shrinkImage(file: File, max = 1024): Promise<string> {

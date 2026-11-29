@@ -1,4 +1,3 @@
-import { GOALS } from "../data/meals";
 import { bodyCalc, etaLine, fmt, num, RATE, recommend } from "../lib/calc";
 import { useAppState } from "../state";
 import type { GoalKey, Profile } from "../types";
@@ -14,67 +13,75 @@ export function GoalTab() {
     <label className="fld">
       <span>{t(label)}</span>
       <span className="in">
-        <input type="number" inputMode="decimal" min={opts.min} max={opts.max} step={opts.step} placeholder={opts.ph ? t(opts.ph) : undefined}
+        <input type="number" inputMode="decimal" min={opts.min} max={opts.max} step={opts.step} placeholder={opts.ph}
           value={profile[k] === "" ? "" : String(profile[k])}
           onChange={(e) => setProfile({ [k]: e.target.value.trim() === "" ? "" : num(e.target.value) ?? "" } as Partial<Profile>)} />
-        <i>{t(unit)}</i>
+        <i>{unit}</i>
       </span>
     </label>
   );
+  const perKg = prefs.goal === "cut" ? "2.0–2.3" : prefs.goal === "bulk" ? "1.8–2.2" : "1.8–2.0";
 
   return (
     <section>
       <div className="gg">
         <div className="card gcard" data-sec="Body Now">
-          <h3>{t("지금 내 몸")}</h3>
+          <h3>{t("goal.bodyNow")}</h3>
           <div className="fgrid">
-            {field("h", "키", "cm", { min: 130, max: 230, step: 0.5 })}
-            {field("w", "몸무게", "kg", { min: 35, max: 200, step: 0.1 })}
-            {field("m", "골격근량", "kg", { min: 10, max: 80, step: 0.1 })}
-            {field("age", "나이", "세", { min: 14, max: 90, step: 1, ph: "25" })}
-            <div className="fld"><span>{t("성별")}</span>
-              <div className="pseg">{([["m", "남성"], ["f", "여성"]] as const).map(([v, l]) => (
+            {field("h", "goal.height", "cm", { min: 130, max: 230, step: 0.5 })}
+            {field("w", "goal.weight", "kg", { min: 35, max: 200, step: 0.1 })}
+            {field("m", "goal.muscle", "kg", { min: 10, max: 80, step: 0.1 })}
+            {field("age", "goal.age", t("goal.ageUnit"), { min: 14, max: 90, step: 1, ph: "25" })}
+            <div className="fld"><span>{t("goal.sex")}</span>
+              <div className="pseg">{([["m", "goal.male"], ["f", "goal.female"]] as const).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={profile.sex === v} onClick={() => setProfile({ sex: profile.sex === v ? "" : v })}>{t(l)}</button>))}</div>
             </div>
-            <div className="fld"><span>{t("운동 빈도")}</span>
-              <div className="pseg">{([["low", "주 1–2회"], ["mid", "주 3–4회"], ["high", "주 5회+"]] as const).map(([v, l]) => (
+            <div className="fld"><span>{t("goal.activity")}</span>
+              <div className="pseg">{([["low", "goal.act.low"], ["mid", "goal.act.mid"], ["high", "goal.act.high"]] as const).map(([v, l]) => (
                 <button key={v} type="button" aria-pressed={profile.act === v} onClick={() => setProfile({ act: v })}>{t(l)}</button>))}</div>
             </div>
           </div>
         </div>
         <div className="card gcard" data-sec="Target Body">
-          <h3>{t("목표")}</h3>
+          <h3>{t("common.goal")}</h3>
           <div className="fgrid">
-            {field("tw", "목표 몸무게", "kg", { min: 35, max: 200, step: 0.1, ph: "예: 78" })}
-            {field("tm", "목표 골격근량", "kg", { min: 10, max: 80, step: 0.1, ph: "예: 39" })}
+            {field("tw", "goal.targetWeight", "kg", { min: 35, max: 200, step: 0.1, ph: t("goal.eg", { n: 78 }) })}
+            {field("tm", "goal.targetMuscle", "kg", { min: 10, max: 80, step: 0.1, ph: t("goal.eg", { n: 39 }) })}
           </div>
           <div className="bstats">
             <div><b>{c.bmi.toFixed(1)}</b><small>BMI</small></div>
-            <div><b>{c.m != null ? `${Math.round((c.m / c.w) * 100)}%` : "–"}</b><small>{t("골격근 비율")}</small></div>
-            <div><b>{fmt(c.bmr)}</b><small>{t("기초대사량 kcal")}</small></div>
-            <div><b>{fmt(c.tdee)}</b><small>{t("유지 칼로리 kcal")}</small></div>
+            <div><b>{c.m != null ? `${Math.round((c.m / c.w) * 100)}%` : "–"}</b><small>{t("goal.muscleRatio")}</small></div>
+            <div><b>{fmt(c.bmr)}</b><small>{t("goal.bmr")}</small></div>
+            <div><b>{fmt(c.tdee)}</b><small>{t("goal.tdee")}</small></div>
           </div>
         </div>
       </div>
 
       <div className="card gcard" data-sec="Strategy" id="strat">
-        <div className="rech"><h3>{t(`추천 전략: ${GOALS[R.rec].name}`)}</h3><span className="pill">{t("데이터 기반 추천")}</span></div>
-        <ul className="why2">{R.why.map((w) => <li key={w}>{t(w)}</li>)}</ul>
+        <div className="rech"><h3>{t("goal.recommended", { goal: t(`goal.${R.rec}.name`) })}</h3><span className="pill">{t("goal.dataBased")}</span></div>
+        <ul className="why2">{R.why.map((w) => <li key={w.k}>{t(w.k, w.v)}</li>)}</ul>
         <div className="opts">
-          {(["lean", "bulk", "cut"] as GoalKey[]).map((k) => (
-            <button key={k} className="opt" aria-pressed={prefs.goal === k} onClick={() => setPref("goal", k)}>
-              {k === R.rec && <span className="badge">{t("추천")}</span>}
-              <span className="on">{t(GOALS[k].name)}</span>
-              <span className="big">{fmt(c[k].k[0])}–{fmt(c[k].k[1])}<span>{t("kcal/일")}</span></span>
-              <span className="big">{c[k].p[0]}–{c[k].p[1]}<span>{t("g 단백질/일")}</span></span>
-              <span className="eta"><b>{t("몸무게")}</b> {t(etaLine(RATE[k].w, R.dw))}</span>
-              <span className="eta"><b>{t("골격근")}</b> {t(etaLine(RATE[k].m, R.dm))}</span>
-              <span className="eta">{t(RATE[k].fat)}.</span>
-              <span className="sel">{t(prefs.goal === k ? "✓ 지금 적용 중" : "눌러서 적용")}</span>
-            </button>
-          ))}
+          {(["lean", "bulk", "cut"] as GoalKey[]).map((k) => {
+            const w = etaLine(RATE[k].w, R.dw), m = etaLine(RATE[k].m, R.dm);
+            return (
+              <button key={k} className="opt" aria-pressed={prefs.goal === k} onClick={() => setPref("goal", k)}>
+                {k === R.rec && <span className="badge">{t("goal.pick")}</span>}
+                <span className="on">{t(`goal.${k}.name`)}</span>
+                <span className="big">{fmt(c[k].k[0])}–{fmt(c[k].k[1])}<span>{t("goal.kcalPerDay")}</span></span>
+                <span className="big">{c[k].p[0]}–{c[k].p[1]}<span>{t("goal.proteinPerDay")}</span></span>
+                <span className="eta"><b>{t("goal.weight")}</b> {t(w.k, w.v)}</span>
+                <span className="eta"><b>{t("goal.muscleShort")}</b> {t(m.k, m.v)}</span>
+                <span className="eta">{t(`rate.${k}.fat`)}.</span>
+                <span className="sel">{t(prefs.goal === k ? "goal.active" : "goal.tapToApply")}</span>
+              </button>
+            );
+          })}
         </div>
-        <p className="note">{t(`단백질은 체중 1kg당 ${prefs.goal === "cut" ? "2.0–2.3" : prefs.goal === "bulk" ? "1.8–2.2" : "1.8–2.0"}g, 칼로리는 Mifflin-St Jeor 기초대사량 × 운동 빈도에 연구에서 권하는 범위(린매스업 +5–15%, 벌크업 +10–20%, 다이어트 주당 체중 0.5–1% 감량)를 적용한 7일 평균 목표예요.${profile.sex ? "" : " 성별을 고르면 더 정확해져요."}${num(profile.age) ? "" : " 나이를 넣지 않아 25세로 계산했어요."}`)}</p>
+        <p className="note">
+          {t("goal.method", { perKg })}
+          {profile.sex ? "" : ` ${t("goal.method.sex")}`}
+          {num(profile.age) ? "" : ` ${t("goal.method.age")}`}
+        </p>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LANGS } from "../i18n";
 import { useAppState } from "../state";
 import { exportFile } from "../lib/export";
 import type { Tab } from "../types";
@@ -34,7 +35,7 @@ export function Header() {
     };
   }, []);
 
-  const themeLabel = dark ? "다크 모드 (눌러서 라이트로)" : "라이트 모드 (눌러서 다크로)";
+  const themeLabel = t(dark ? "header.themeDark" : "header.themeLight");
   return (
     <>
       <header data-sec="Header">
@@ -42,15 +43,15 @@ export function Header() {
       </header>
       <div className="navrow">
         <div className="tabs" role="tablist" data-sec="Tabs">
-          {([["plan", "식단"], ["log", "기록"], ["goal", "목표"]] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={prefs.tab === k} onClick={() => setPref("tab", k)}>{t(l)}</button>
+          {(["plan", "log", "goal"] as Tab[]).map((k) => (
+            <button key={k} role="tab" aria-selected={prefs.tab === k} onClick={() => setPref("tab", k)}>{t(`tab.${k}`)}</button>
           ))}
         </div>
         <div className="hbtns" ref={ref}>
           {cloudReady && (
             <div className="pop">
               {/* signed out: click signs in. signed in: glowing ring, click opens the account menu */}
-              <button className={`themebtn acct${email ? " on" : ""}`} aria-label={t(email ? "계정" : "Google로 로그인")} title={email || t("Google로 로그인")}
+              <button className={`themebtn acct${email ? " on" : ""}`} aria-label={t(email ? "header.account" : "header.signIn")} title={email || t("header.signIn")}
                 aria-haspopup={email ? "true" : undefined} aria-expanded={email ? open === "acct" : undefined}
                 onClick={async () => {
                   if (email) return setOpen(open === "acct" ? "" : "acct");
@@ -62,45 +63,45 @@ export function Header() {
                 <div className="xmenu left" role="menu">
                   {email ? (
                     <>
-                      <p><b>{email}</b><br />{t(store.kind === "cloud" ? "기록과 신체 정보가 계정에 저장돼요." : "동기화 준비 중…")}</p>
-                      <button role="menuitem" onClick={() => { setOpen(""); actions.signOut(); }}><b>{t("로그아웃")}</b></button>
+                      <p><b>{email}</b><br />{t(store.kind === "cloud" ? "header.synced" : "header.syncing")}</p>
+                      <button role="menuitem" onClick={() => { setOpen(""); actions.signOut(); }}><b>{t("header.signOut")}</b></button>
                     </>
-                  ) : <p className="xmsg">{t("로그인하지 못했어요.")} ({authErr})</p>}
+                  ) : <p className="xmsg">{t("header.signInFailed")} ({authErr})</p>}
                 </div>
               )}
             </div>
           )}
           <div className="pop">
-            <button className="themebtn" aria-label={t("언어")} title={t("언어")} aria-haspopup="true" aria-expanded={open === "lang"} onClick={() => setOpen(open === "lang" ? "" : "lang")}>{GLOBE}</button>
+            <button className="themebtn" aria-label={t("header.language")} title={t("header.language")} aria-haspopup="true" aria-expanded={open === "lang"} onClick={() => setOpen(open === "lang" ? "" : "lang")}>{GLOBE}</button>
             {open === "lang" && (
-              <div className="xmenu" role="menu" style={{ width: 160 }}>
-                {(["ko", "en"] as const).map((l) => (
-                  <button key={l} role="menuitemradio" aria-checked={prefs.lang === l} onClick={() => { setPref("lang", l); setOpen(""); }}><b>{l === "ko" ? "한국어" : "English"}</b></button>
+              <div className="xmenu" role="menu" style={{ width: 180 }}>
+                {LANGS.map(([l, name]) => (
+                  <button key={l} role="menuitemradio" aria-checked={prefs.lang === l} lang={l} onClick={() => { setPref("lang", l); setOpen(""); }}><b>{name}</b></button>
                 ))}
               </div>
             )}
           </div>
           <div className="pop">
-            <button className="themebtn" aria-label={t("지역")} title={`${t("지역")}: ${regionLabel(prefs.tz, prefs.lang)}`} aria-haspopup="true" aria-expanded={open === "tz"} onClick={() => setOpen(open === "tz" ? "" : "tz")}>{PIN}</button>
+            <button className="themebtn" aria-label={t("header.region")} title={`${t("header.region")}: ${regionLabel(prefs.tz, prefs.lang)}`} aria-haspopup="true" aria-expanded={open === "tz"} onClick={() => setOpen(open === "tz" ? "" : "tz")}>{PIN}</button>
             {open === "tz" && (
-              <div className="xmenu" role="dialog" aria-label={t("지역")}>
-                <p>{t("식단·기록의 하루가 이 지역의 자정에 바뀌어요.")}</p>
-                <select className="tzsel" value={prefs.tz} aria-label={t("지역")} onChange={(e) => setPref("tz", e.target.value)}>
+              <div className="xmenu" role="dialog" aria-label={t("header.region")}>
+                <p>{t("header.regionNote")}</p>
+                <select className="tzsel" value={prefs.tz} aria-label={t("header.region")} onChange={(e) => setPref("tz", e.target.value)}>
                   {regionOptions(prefs.tz).map((z) => <option key={z} value={z}>{regionLabel(z, prefs.lang)}</option>)}
                 </select>
               </div>
             )}
           </div>
-          <button className="themebtn" aria-label={t(themeLabel)} title={t(themeLabel)} onClick={() => setPref("theme", dark ? "light" : "dark")}>{dark ? MOON : SUN}</button>
+          <button className="themebtn" aria-label={themeLabel} title={themeLabel} onClick={() => setPref("theme", dark ? "light" : "dark")}>{dark ? MOON : SUN}</button>
           <div className="pop">
-            <button className="themebtn" aria-label={t("내보내기")} title={t("내보내기")} aria-haspopup="true" aria-expanded={open === "export"} onClick={() => { setMsg(""); setOpen(open === "export" ? "" : "export"); }}>{UP}</button>
+            <button className="themebtn" aria-label={t("header.export")} title={t("header.export")} aria-haspopup="true" aria-expanded={open === "export"} onClick={() => { setMsg(""); setOpen(open === "export" ? "" : "export"); }}>{UP}</button>
             {open === "export" && (
               <div className="xmenu" role="menu">
-                <p>{days.length ? t(`기록된 ${days.length}일 (${days[0]} ~ ${days[days.length - 1]})의 슬롯별 단백질·칼로리를 내보내요.`) : t("아직 내보낼 기록이 없어요.")}</p>
+                <p>{days.length ? t("header.exportRange", { n: days.length, from: days[0], to: days[days.length - 1] }) : t("header.exportNone")}</p>
                 {(["csv", "json", "foods"] as const).map((k) => (
                   <button key={k} role="menuitem" disabled={!days.length} onClick={() => setMsg(exportFile(k, logs))}>
-                    <b>{k === "foods" ? t("먹은 음식 목록") : k.toUpperCase()}</b>
-                    <small>{t(k === "csv" ? "엑셀·구글시트에서 열기" : k === "json" ? "백업·분석용" : "날짜·끼니별로 먹은 음식 CSV")}</small>
+                    <b>{k === "foods" ? t("header.export.foods") : k.toUpperCase()}</b>
+                    <small>{t(`header.export.${k}.hint`)}</small>
                   </button>
                 ))}
                 {msg && <p className="xmsg">{msg}</p>}

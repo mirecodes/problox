@@ -26,7 +26,7 @@ function Shell() {
       <div className="wrap">
         <Header />
         {/* key resets the boundary when the tab changes */}
-        <Boundary key={prefs.tab} fallback={<p className="note">{t("이 화면을 그리지 못했어요. 다른 탭으로 갔다 오거나 새로고침해 주세요.")}</p>}>
+        <Boundary key={prefs.tab} fallback={<p className="note">{t("app.error")}</p>}>
           {prefs.tab === "plan" && <PlanTab />}
           {prefs.tab === "log" && <LogTab />}
           {prefs.tab === "goal" && <GoalTab />}
