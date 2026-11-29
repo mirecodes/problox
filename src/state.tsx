@@ -56,6 +56,10 @@ function useApp() {
   chatRef.current = chat;
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+  /** chat per date for this session, so switching regions back and forth keeps each day's conversation */
+  const chatsRef = useRef<Record<string, ChatMsg[]>>({});
 
   /** UI text by key (src/i18n/*.json), e.g. t("plan.pickBlock") or t("common.shortG", { n: 12 }) */
   const t = useCallback((key: string, vars?: Vars) => tr(prefs.lang, key, vars), [prefs.lang]);
@@ -150,12 +154,16 @@ function useApp() {
     return () => window.clearTimeout(id);
   }, [day, chat, tg.p, store, hydrated]);
 
-  /* midnight in the chosen region (or a region change that lands on another date): a new day starts blank */
+  /* midnight in the chosen region, or a region change that lands on another date: "today" moves, data stays.
+     The new date's own saved picks (and this session's chat for it) come back; only an unused date starts blank. */
   useEffect(() => {
     const rollover = () => {
-      setDay(emptyDay());
-      setViewDate(today());
-      setChat({ date: today(), msgs: [] });
+      const d = today();
+      chatsRef.current[chatRef.current.date] = chatRef.current.msgs;
+      const saved = logsRef.current[d]?.plan?.day;
+      setDay(saved ? { ...emptyDay(), ...saved, custom: { ...emptyDay().custom, ...saved.custom }, date: d } : emptyDay());
+      setViewDate(d);
+      setChat({ date: d, msgs: chatsRef.current[d] ?? [] });
     };
     if (day.date !== today()) {
       rollover();

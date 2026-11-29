@@ -1,5 +1,5 @@
 // 简体中文 — 与 en.ts 结构和顺序相同 (docs/i18n.md §3)
-import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema.ts";
+import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema";
 
 export const zh: PromptSet = {
   log: (i) => [

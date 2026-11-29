@@ -1,5 +1,5 @@
 // 日本語 — en.ts と同じ構成・同じ順序 (docs/i18n.md §3)
-import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema.ts";
+import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema";
 
 export const ja: PromptSet = {
   log: (i) => [

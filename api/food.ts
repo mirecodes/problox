@@ -3,12 +3,13 @@
 // at most FOOD_DAILY_LIMIT (default 50) times per 48-hour window that starts at their first call.
 export const config = { runtime: "edge" };
 
-import { de } from "./_prompts/de.ts";
-import { en } from "./_prompts/en.ts";
-import { fr } from "./_prompts/fr.ts";
-import { ja } from "./_prompts/ja.ts";
-import { ko } from "./_prompts/ko.ts";
-import { zh } from "./_prompts/zh.ts";
+// extensionless imports: Vercel's Edge bundler rejects ".ts" in import paths
+import { de } from "./_prompts/de";
+import { en } from "./_prompts/en";
+import { fr } from "./_prompts/fr";
+import { ja } from "./_prompts/ja";
+import { ko } from "./_prompts/ko";
+import { zh } from "./_prompts/zh";
 
 const PROMPTS = { en, ko, ja, zh, de, fr };
 

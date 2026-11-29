@@ -1,5 +1,5 @@
 // English — the skeleton. Other languages keep these sections, in this order (docs/i18n.md §3).
-import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema.ts";
+import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema";
 
 export const en: PromptSet = {
   log: (i) => [

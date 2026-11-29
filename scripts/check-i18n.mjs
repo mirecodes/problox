@@ -27,9 +27,15 @@ for (const l of LANGS) {
 }
 
 /* ---------- Claude prompts ---------- */
-const schema = await import(join(root, "api/_prompts/schema.ts"));
+// the prompt files use extensionless imports (Vercel needs that), so bundle each one with esbuild before importing
+const { build } = await import("esbuild");
+const mod = async (file) => {
+  const out = await build({ entryPoints: [join(root, file)], bundle: true, format: "esm", platform: "neutral", write: false, logLevel: "silent" });
+  return import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+};
+const schema = await mod("api/_prompts/schema.ts");
 const sample = { log: { text: "TEXT", hour: 12, cards: "CARDS" }, recalc: { cards: "CARDS" } };
-const load = async (l) => (await import(join(root, "api/_prompts", `${l}.ts`)))[l];
+const load = async (l) => (await mod(`api/_prompts/${l}.ts`))[l];
 const base = await load("en");
 for (const l of ["en", ...LANGS]) {
   const p = await load(l);

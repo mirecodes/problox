@@ -1,5 +1,5 @@
 // Deutsch — gleiche Abschnitte, gleiche Reihenfolge wie en.ts (docs/i18n.md §3)
-import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema.ts";
+import { LOG_FORMAT, MARKET, RECALC_FORMAT, type PromptSet } from "./schema";
 
 export const de: PromptSet = {
   log: (i) => [
