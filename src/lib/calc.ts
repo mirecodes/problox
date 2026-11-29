@@ -8,7 +8,25 @@ export const PROTEIN_MAX = 180;
 
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const today = () => ymd(new Date());
+/* ---------- region: the day (and meal times) follow the chosen time zone, not the device's ---------- */
+export const DEVICE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich";
+let TZ = DEVICE_TZ;
+export const validTz = (tz: unknown): tz is string => {
+  if (typeof tz !== "string" || !tz) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+export const setTimeZone = (tz: unknown) => { TZ = validTz(tz) ? tz : DEVICE_TZ; };
+export const timeZone = () => TZ;
+/** "Europe/Zurich" → "Zurich" */
+export const tzCity = (tz: string) => (tz.split("/").pop() ?? tz).replace(/_/g, " ");
+/** now as a Date whose local fields (date, hours…) read as the region's wall clock */
+export const wallNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
+export const today = () => ymd(wallNow());
 export const addDays = (s: string, n: number) => {
   const [y, m, d] = s.split("-").map(Number);
   return ymd(new Date(y, m - 1, d + n));
@@ -20,7 +38,7 @@ export const num = (v: unknown): number | null => {
 };
 
 /** a meal's window has closed once the clock passes its end */
-export const isPast = (k: MealKey, now = new Date()) => now.getHours() * 60 + now.getMinutes() >= (ENDS[k] ?? 1440);
+export const isPast = (k: MealKey, now = wallNow()) => now.getHours() * 60 + now.getMinutes() >= (ENDS[k] ?? 1440);
 
 export const order = (day: DayState): MealKey[] => [
   "b",
@@ -64,9 +82,14 @@ export function bodyCalc(p: Profile): BodyCalc {
   return {
     h, w, m, age, bmr, tdee,
     bmi: w / (h / 100) ** 2,
-    lean: { p: [r5(w * 1.8), r5(w * 2.0)], k: [r50(tdee + 200), r50(tdee + 300)] },
-    bulk: { p: [r5(w * 1.8), r5(w * 2.2)], k: [r50(tdee + 450), r50(tdee + 600)] },
-    cut: { p: [r5(w * 2.0), r5(w * 2.3)], k: [r50(tdee - 600), r50(tdee - 400)] },
+    // Calorie windows are 7-day-average targets, not daily limits.
+    // Surplus: Iraki et al. 2019 (Sports 7:154) recommend ~10–20% above maintenance, trained lifters toward
+    // the low end. Lean bulk = 5–15% (centred on 10%), bulk = 10–20% (the full range).
+    // Deficit: Helms et al. 2014 (JISSN 11:20) recommend losing 0.5–1% of body weight per week to keep muscle;
+    // at ~7,700 kcal per kg of fat that is a daily deficit of w × (0.5–1%) × 7700 / 7 = w × 5.5–11 kcal.
+    lean: { p: [r5(w * 1.8), r5(w * 2.0)], k: [r50(tdee * 1.05), r50(tdee * 1.15)] },
+    bulk: { p: [r5(w * 1.8), r5(w * 2.2)], k: [r50(tdee * 1.1), r50(tdee * 1.2)] },
+    cut: { p: [r5(w * 2.0), r5(w * 2.3)], k: [r50(tdee - w * 11), r50(tdee - w * 5.5)] },
   };
 }
 export const targets = (p: Profile, goal: GoalKey): Targets & { name: string } => ({ ...bodyCalc(p)[goal], name: GOALS[goal].name });
@@ -81,7 +104,7 @@ export interface SlotResult {
   unit?: string;
   skipped: boolean;
 }
-export function plan(day: DayState, goalMin: number, now = new Date()) {
+export function plan(day: DayState, goalMin: number, now = clockFor(day.date)) {
   const ord = order(day);
   const res = {} as Record<MealKey, SlotResult>;
   ord.forEach((k) => {
@@ -136,7 +159,14 @@ export function plan(day: DayState, goalMin: number, now = new Date()) {
 }
 export const slotKcal = (r: SlotResult) => (r.it ? r.it.kcal + Math.round(r.addG * 6) : 0);
 
-/** what today's plan looks like as a log entry */
+/** the clock a day's plan is judged by: now for today, the last minute of that day for a past day */
+export function clockFor(date: string) {
+  if (date === today()) return wallNow();
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d, 23, 59);
+}
+
+/** what a day's plan looks like as a log entry */
 export function planToLog(day: DayState, goalMin: number): LogItem[] {
   const P = plan(day, goalMin);
   return P.ord.flatMap((k): LogItem[] => {
@@ -150,6 +180,12 @@ export function planToLog(day: DayState, goalMin: number): LogItem[] {
 }
 
 export const dayProtein = (items: LogItem[]) => Math.round(items.filter((i) => !i.skip).reduce((s, i) => s + (i.g ?? 0), 0) * 10) / 10;
+/** one readable line of what was eaten, e.g. "아침: 셰이크 세트 (프로틴 1스쿱, 바나나 1개) / 점심: …" */
+export const foodsText = (items: LogItem[]) =>
+  items.filter((i) => !i.skip && i.n).map((i) => {
+    const parts = (i.parts ?? []).map((p) => p[0]).filter((n) => n !== i.n);
+    return `${BY_KEY[i.m]?.name ?? i.m}: ${i.n}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+  }).join(" / ");
 export const dayKcal = (items: LogItem[]) => Math.round(items.filter((i) => !i.skip).reduce((s, i) => s + (i.k ?? 0), 0));
 
 /* ---------- strategy recommendation ---------- */

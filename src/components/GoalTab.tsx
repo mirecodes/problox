@@ -1,14 +1,12 @@
-import { useState } from "react";
 import { GOALS } from "../data/meals";
 import { bodyCalc, etaLine, fmt, num, RATE, recommend } from "../lib/calc";
 import { useAppState } from "../state";
 import type { GoalKey, Profile } from "../types";
-import { GoogleButton } from "./common";
 
 type NumField = "h" | "w" | "m" | "age" | "tw" | "tm";
 
 export function GoalTab() {
-  const { profile, setProfile, prefs, setPref, store, session, cloudReady, actions, t } = useAppState();
+  const { profile, setProfile, prefs, setPref, t } = useAppState();
   const c = bodyCalc(profile);
   const R = recommend(profile, c);
 
@@ -76,35 +74,8 @@ export function GoalTab() {
             </button>
           ))}
         </div>
-        <p className="note">{t(`단백질은 체중 1kg당 ${prefs.goal === "cut" ? "2.0–2.3" : prefs.goal === "bulk" ? "1.8–2.2" : "1.8–2.0"}g, 칼로리는 Mifflin-St Jeor 기초대사량 × 운동 빈도로 계산했어요.${profile.sex ? "" : " 성별을 고르면 더 정확해져요."}${num(profile.age) ? "" : " 나이를 넣지 않아 25세로 계산했어요."}`)}</p>
+        <p className="note">{t(`단백질은 체중 1kg당 ${prefs.goal === "cut" ? "2.0–2.3" : prefs.goal === "bulk" ? "1.8–2.2" : "1.8–2.0"}g, 칼로리는 Mifflin-St Jeor 기초대사량 × 운동 빈도에 연구에서 권하는 범위(린매스업 +5–15%, 벌크업 +10–20%, 다이어트 주당 체중 0.5–1% 감량)를 적용한 7일 평균 목표예요.${profile.sex ? "" : " 성별을 고르면 더 정확해져요."}${num(profile.age) ? "" : " 나이를 넣지 않아 25세로 계산했어요."}`)}</p>
       </div>
-
-      <Account cloudReady={cloudReady} email={session?.user.email ?? ""} synced={store.kind === "cloud"} signIn={actions.signIn} signOut={actions.signOut} />
     </section>
-  );
-}
-
-function Account({ cloudReady, email, synced, signIn, signOut }: { cloudReady: boolean; email: string; synced: boolean; signIn: () => Promise<string>; signOut: () => Promise<void> }) {
-  const { t } = useAppState();
-  const [msg, setMsg] = useState("");
-  return (
-    <div className="card gcard" data-sec="Account" style={{ marginTop: "var(--sg)" }}>
-      <h3>{t("계정과 동기화")}</h3>
-      {!cloudReady ? (
-        <p className="note">{t("Supabase가 설정되지 않아 이 브라우저에만 저장돼요. README의 설정 단계를 따라 주세요.")}</p>
-      ) : email ? (
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <span>{email}</span>
-          <span className="note" style={{ margin: 0 }}>{t(synced ? "기록과 신체 정보가 계정에 저장돼요." : "동기화 준비 중…")}</span>
-          <button className="reset" onClick={() => signOut()}>{t("로그아웃")}</button>
-        </div>
-      ) : (
-        <>
-          <p className="note" style={{ marginTop: 0 }}>{t("로그인하면 기록이 계정에 저장되고 Food Chat을 쓸 수 있어요.")}</p>
-          <GoogleButton label={t("Google로 로그인")} onClick={async () => { const err = await signIn(); setMsg(err ? `${t("로그인하지 못했어요.")} (${err})` : ""); }} />
-        </>
-      )}
-      {msg && <p className="note" style={{ color: "var(--e)" }}>{msg}</p>}
-    </div>
   );
 }

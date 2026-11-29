@@ -46,10 +46,10 @@ When someone signs in for the first time, logs that were saved only in their bro
 | `ANTHROPIC_API_KEY` | Vercel (server) | Required for Food Chat |
 | `ANTHROPIC_MODEL` | Vercel (server) | Optional, defaults to `claude-haiku-5-5` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Vercel (server) | When set, only signed-in users can call the API |
-| `FOOD_DAILY_LIMIT` | Vercel (server) | Optional, Food Chat calls per user per day (default 50) |
+| `FOOD_DAILY_LIMIT` | Vercel (server) | Optional, Food Chat calls per user per 48-hour window (default 50) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Vercel + `.env.local` | Browser Supabase client |
 
-Calls are counted per user per day (Zurich date) in the `food_calls` table. The limit only applies when `SUPABASE_*` is set on the server; without it anyone can spend your API credits.
+Calls are counted per user in the `food_quota` table. A window opens at the user's first call and lasts 48 hours; the first call after that opens a new window with a fresh count. The limit only applies when `SUPABASE_*` is set on the server; without it anyone can spend your API credits.
 
 ## Deploy
 

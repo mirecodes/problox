@@ -1,6 +1,6 @@
 import { EN_KEY } from "../data/meals";
 import type { DayLog, MealKey } from "../types";
-import { today } from "./calc";
+import { BY_KEY, today } from "./calc";
 
 const KEYS: MealKey[] = ["b", "s1", "l", "s2", "d", "e"];
 const slotName = (k: MealKey) => EN_KEY[k].toLowerCase().replace(" ", "");
@@ -20,11 +20,20 @@ const cell = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-/** per-date, per-slot protein and kcal only. Returns the file name. */
-export function exportFile(kind: "csv" | "json", logs: Record<string, DayLog>): string {
+/** csv/json: per-date, per-slot protein and kcal. foods: one row per food eaten. Returns the file name. */
+export function exportFile(kind: "csv" | "json" | "foods", logs: Record<string, DayLog>): string {
   const days = Object.keys(logs).filter((d) => logs[d].items.length).sort();
   let data: string, type: string, name: string;
-  if (kind === "json") {
+  if (kind === "foods") {
+    const head = ["date", "meal", "dish", "food", "protein_g", "kcal"];
+    const rows = days.flatMap((d) => logs[d].items.filter((i) => !i.skip).flatMap((i) => {
+      const parts = i.parts?.length ? i.parts : [[i.n ?? "", i.g ?? 0, i.k ?? 0] as [string, number, number]];
+      return parts.map((p) => [d, BY_KEY[i.m]?.name ?? i.m, i.n ?? "", p[0], r1(p[1] || 0), Math.round(p[2] || 0)]);
+    }));
+    data = "﻿" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+    type = "text/csv;charset=utf-8";
+    name = `problox_foods_${today()}.csv`;
+  } else if (kind === "json") {
     const out = {
       exported_at: new Date().toISOString(),
       unit: { protein: "g", energy: "kcal" },

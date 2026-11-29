@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import type { DayLog, Profile } from "../types";
-import { dayKcal, dayProtein } from "./calc";
+import type { DayLog, DayState, PlanSync, Profile } from "../types";
+import { dayKcal, dayProtein, foodsText } from "./calc";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -40,6 +40,9 @@ export interface Store {
   saveDay(log: DayLog): Promise<void>;
   loadProfile(): Promise<Profile | null>;
   saveProfile(p: Profile): Promise<void>;
+  /** today's plan (picks, snacks, skips, chat cards, chat); null when the account has none */
+  loadPlan(date: string): Promise<PlanSync | null>;
+  savePlan(date: string, plan: PlanSync): Promise<void>;
 }
 
 export const localStore: Store = {
@@ -58,6 +61,10 @@ export const localStore: Store = {
   async saveProfile(p) {
     writeLocal(KEYS.profile, p);
   },
+  async loadPlan() {
+    return null; // this browser's own copy is already in state
+  },
+  async savePlan() {},
 };
 
 export function cloudStore(sb: SupabaseClient, session: Session): Store {
@@ -65,10 +72,15 @@ export function cloudStore(sb: SupabaseClient, session: Session): Store {
   return {
     kind: "cloud",
     async loadLogs() {
-      const { data, error } = await sb.from("day_logs").select("date, items").eq("user_id", uid).order("date", { ascending: true }).limit(1000);
+      // only the picks from plan (not the chat, which can hold photos), so past days can be reopened
+      const { data, error } = await sb.from("day_logs").select("date, items, day:plan->day, updated:plan->updated").eq("user_id", uid).order("date", { ascending: true }).limit(1000);
       if (error) throw error;
       const out: Record<string, DayLog> = {};
-      for (const row of data ?? []) out[row.date as string] = { date: row.date as string, items: Array.isArray(row.items) ? row.items : [] };
+      for (const row of data ?? []) {
+        const date = row.date as string;
+        const day = row.day as DayState | null;
+        out[date] = { date, items: Array.isArray(row.items) ? row.items : [], ...(day ? { plan: { day, chat: [], updated: Number(row.updated) || 0 } } : {}) };
+      }
       return out;
     },
     async saveDay(log) {
@@ -78,6 +90,7 @@ export function cloudStore(sb: SupabaseClient, session: Session): Store {
         items: log.items,
         protein: dayProtein(log.items),
         kcal: dayKcal(log.items),
+        foods: foodsText(log.items),
         updated_at: new Date().toISOString(),
       });
       if (error) throw error;
@@ -91,12 +104,25 @@ export function cloudStore(sb: SupabaseClient, session: Session): Store {
       const { error } = await sb.from("profiles").upsert({ user_id: uid, data: p, updated_at: new Date().toISOString() });
       if (error) throw error;
     },
+    async loadPlan(date) {
+      const { data, error } = await sb.from("day_logs").select("plan").eq("user_id", uid).eq("date", date).maybeSingle();
+      if (error) throw error;
+      const p = data?.plan as PlanSync | null | undefined;
+      return p && p.day && typeof p.updated === "number" ? p : null;
+    },
+    async savePlan(date, plan) {
+      // upsert only touches the columns given, so the log columns written by saveDay stay as they are
+      const { error } = await sb.from("day_logs").upsert({ user_id: uid, date, plan, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    },
   };
 }
 
-/** copy browser-only logs into the account the first time someone signs in */
+/** copy browser-only logs and body info into the account the first time someone signs in */
 export async function migrateLocal(to: Store) {
   const local = await localStore.loadLogs();
   const remote = await to.loadLogs();
   for (const d of Object.keys(local)) if (!remote[d] && local[d].items.length) await to.saveDay(local[d]);
+  const p = await localStore.loadProfile();
+  if (p && !(await to.loadProfile())) await to.saveProfile(p);
 }

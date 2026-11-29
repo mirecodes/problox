@@ -65,6 +65,11 @@ export interface Profile {
   act: "low" | "mid" | "high";
   tw: number | "";
   tm: number | "";
+  /** IANA time zone the day resets in, e.g. "Europe/Zurich" */
+  tz?: string;
+  /** synced across devices with the rest of the profile */
+  goal?: GoalKey;
+  mode?: ModeKey;
   updated: number;
 }
 
@@ -83,6 +88,8 @@ export interface LogItem {
 export interface DayLog {
   date: string;
   items: LogItem[];
+  /** the picks behind items (day_logs.plan), so a past day can be reopened and edited */
+  plan?: PlanSync;
 }
 
 /** today-only picks, reset at midnight */
@@ -92,11 +99,20 @@ export interface DayState {
   snacks: { s1: boolean; s2: boolean };
   skips: MealKey[];
   custom: Record<MealKey, Block[]>;
+  /** ms timestamp of the last change made on any device; 0 = untouched today */
+  updated?: number;
+}
+
+/** today's plan as stored in the account, so every device sees the same picks and chat */
+export interface PlanSync {
+  day: DayState;
+  chat: ChatMsg[];
+  updated: number;
 }
 
 export interface ChatMsg {
   r: "u" | "a";
   t: string;
   img?: string;
-  items?: { n: string; g: number }[];
+  items?: { n: string; g: number; k?: number }[];
 }

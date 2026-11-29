@@ -5,7 +5,10 @@ body{font-size:16px}
 
 :root{--bg:light-dark(#f3f4f7,#0c0d10);--sf:light-dark(#ffffff,#16181d);--sf2:light-dark(#eceef2,#1f2229);--line:light-dark(#dfe2e8,#2a2d35);
 --ink:light-dark(#0f1116,#f3f4f6);--mute:light-dark(#5f6672,#8e95a2);
---b:light-dark(#c98a00,#ffd166);--l:light-dark(#0f9a62,#6ee7b0);--d:light-dark(#5b3fd6,#b4a2ff);--e:light-dark(#d02b6b,#ff8fb8);--s:light-dark(#c4561a,#ffb07a)}
+--b:light-dark(#c98a00,#ffd166);--l:light-dark(#0f9a62,#6ee7b0);--d:light-dark(#5b3fd6,#b4a2ff);--e:light-dark(#d02b6b,#ff8fb8);--s:light-dark(#c4561a,#ffb07a);
+/* brand: Fuelblox dawn-fire gradient (public/brand/README.md) */
+--fire1:light-dark(#f5a400,#ffc53d);--fire2:light-dark(#f26a0d,#ff8a1f);--fire3:light-dark(#e3341f,#ff4a2e);--fire4:light-dark(#c4174c,#e8215a);
+--fire:linear-gradient(90deg,var(--fire1),var(--fire2),var(--fire3),var(--fire4))}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{color-scheme:light dark;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -15,21 +18,27 @@ body{color-scheme:light dark;background:var(--bg);color:var(--ink);font:16px/1.5
 .wrap{max-width:1160px;margin:0 auto}
 .num{font-family:"Barlow Condensed",sans-serif;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+/* tabs (left) and icon buttons (right) share one row, all 48px tall */
+.navrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:var(--sg)}
+.navrow .tabs{margin-top:0!important;height:48px}
+.navrow .tabs button{display:grid;place-items:center;padding-block:0}
+.navrow .themebtn{width:48px;height:48px}
 h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-height:1.1;margin:0}
-.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+/* wordmark: brand ink (#0f1116 light / #f3f4f6 dark) = --ink, so it follows the theme; text stays for screen readers */
+h1.logo{width:min(100%,480px);aspect-ratio:5898/780;background:var(--ink);-webkit-mask:url(/brand/fuelblox-wordmark-on-light.svg) left center/contain no-repeat;mask:url(/brand/fuelblox-wordmark-on-light.svg) left center/contain no-repeat;color:transparent;overflow:hidden;white-space:nowrap}
 .themebtn{all:unset;cursor:pointer;width:44px;height:44px;border-radius:14px;background:var(--sf);border:1px solid var(--line);display:grid;place-items:center;flex:none}
 .themebtn:hover{background:var(--sf2)}.themebtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .themebtn svg{width:22px;height:22px}
 .tabs{display:inline-grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sf2);border-radius:14px;padding:4px;margin-top:20px;min-width:240px}
 .tabs button,.seg button{all:unset;cursor:pointer;text-align:center;padding:9px 18px;border-radius:11px;font-weight:700;font-size:15px;color:var(--mute)}
 .tabs button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.tabs button{position:relative}
 .tabs button:focus-visible,.seg button:focus-visible{outline:2px solid var(--ink)}
 .card{background:var(--sf);border:1px solid var(--line);border-radius:22px}
 .hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;margin-top:20px}
 .ringcard{padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px;justify-content:center}
 .ring{position:relative;width:100%;max-width:230px;aspect-ratio:1}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
 .ring .arc{transition:stroke-dasharray .5s,stroke-dashoffset .5s}
 .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .mid .num{font-size:60px;line-height:.9}
@@ -42,12 +51,14 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .reset{all:unset;cursor:pointer;font-weight:700;font-size:14px;padding:9px 14px;border-radius:10px;background:var(--sf2)}
 .reset:hover{background:var(--line)}
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
-.dash{margin-top:20px;padding:clamp(18px,2.5vw,28px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(16px,3vw,36px);align-items:center;background:linear-gradient(135deg,color-mix(in oklab,var(--d) 16%,var(--sf)) 0%,var(--sf) 65%)}
+.dash{margin-top:20px;padding:clamp(18px,2.5vw,28px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center;background:linear-gradient(135deg,color-mix(in oklab,var(--fire2) 14%,var(--sf)) 0%,var(--sf) 65%)}
 .date{display:flex;align-items:center;gap:14px}
 .date .num{font-size:clamp(56px,7vw,80px);line-height:.85}
 .date b{display:block;font-size:19px;font-weight:900;line-height:1.2}
 .date span{color:var(--mute);font-size:15px}
-.quote{margin:20px 0 0;padding:14px 16px;border-left:3px solid var(--d);background:color-mix(in oklab,var(--sf2) 75%,transparent);border-radius:0 14px 14px 0}
+.quote{margin:20px 0 0;padding:14px 16px;background:color-mix(in oklab,var(--sf) 55%,transparent);border:1px solid color-mix(in oklab,var(--line) 70%,transparent);border-radius:14px}
+/* gray controls on the tinted dashboard card: translucent so the tint shows through */
+.dash .seg{background:color-mix(in oklab,var(--ink) 6%,transparent)}
 .quote p{margin:0;font-size:17px;font-weight:700;line-height:1.45}
 .quote .en{font-size:13px;color:var(--mute);margin-top:4px;font-weight:500;line-height:1.4}
 .quote cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--mute);font-weight:700}
@@ -58,6 +69,11 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .rg .mid .num{font-size:clamp(34px,4vw,46px)}
 .rl{font-size:13px;color:var(--mute);font-weight:700}
 .rg .status{font-size:13px;padding:4px 12px}
+/* Plan dashboard: left half is date/quote/goal, right half gives the rings more room */
+.dash .rings{justify-content:space-evenly}
+.dash .rg .ring{width:clamp(150px,19vw,230px)}
+.dash .rg .mid .num{font-size:clamp(40px,5vw,60px)}
+.dash .rl,.dash .rg .status{font-size:15px}
 .kcalnote{font-size:12px;color:var(--mute);text-align:center;margin:0}
 .dring .ring{width:200px;max-width:none}
 .dart svg{display:block;width:100%;max-width:220px;height:auto;margin:auto;filter:drop-shadow(0 10px 18px rgb(0 0 0/.18))}
@@ -68,7 +84,6 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 @media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.rg .ring{width:140px}}
 .slot{position:relative;padding:14px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
-.slot::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--c)}
 .slot .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .slot .nm{font-weight:900;font-size:16px}
 .slot .tm,.slot .gl{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -83,7 +98,6 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .slot .skip{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:700;color:var(--mute);padding:4px 9px;border-radius:8px;border:1.5px dashed var(--line);align-self:flex-start;margin-top:8px}
 .slot .skip[aria-pressed=true]{background:var(--ink);color:var(--sf);border-style:solid;border-color:var(--ink)}
 .slot .skip:hover{color:var(--ink)}.slot .skip:focus-visible{outline:2px solid var(--ink)}
-.slot.skipped::before{background:var(--line)}
 .slot.skipped .body{border:2px dashed var(--line);border-radius:14px;align-items:center;justify-content:center;color:var(--mute);font-weight:700;font-size:14px;text-align:center}
 .slot .was{font-size:14px;color:var(--mute);text-decoration:line-through;margin-right:4px;font-family:"Barlow Condensed",sans-serif;font-weight:700}
 .slot .boost{font-size:12px;font-weight:700;color:var(--c);line-height:1.35}
@@ -104,7 +118,7 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .cin{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:end}
 .cin textarea{font:inherit;font-size:16px;resize:none;height:46px;max-height:120px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink)}
 .ibtn{all:unset;cursor:pointer;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--sf2);color:var(--ink)}
-.ibtn.send{background:var(--ink);color:var(--sf)}
+.ibtn.send{background:var(--fire);color:#fff}
 .ibtn:disabled{opacity:.4;cursor:default}.ibtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ibtn svg{width:20px;height:20px}
 .attach{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
@@ -134,7 +148,7 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .guide{padding:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
 .guide h3{grid-column:1/-1;margin:0;font-size:17px;font-weight:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .guide h3 span{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--sf2);color:var(--mute)}
-.step{border-left:3px solid var(--c,var(--line));padding:2px 0 2px 12px}
+.step{padding:2px 0}
 .step b{display:block;font-size:15px}
 .step .w{font-size:13px;color:var(--mute);font-weight:700}
 .step p{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--mute)}
@@ -172,20 +186,21 @@ h1{font-size:clamp(28px,4.2vw,40px);font-weight:900;letter-spacing:-.03em;line-h
 .blk .g span{font-size:15px;color:var(--mute)}
 .blk[aria-pressed=true] .g{color:var(--c)}
 .rec{position:absolute;top:10px;right:10px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--c);color:var(--sf)}
-/* section labels: sit in the gap above each section, never on top of a card */
-:root{--sg:46px}
+/* section labels: debug only (?debug in the URL); they sit in the gap above each section */
+:root{--sg:24px}
+:root.debug{--sg:46px}
 [data-sec]{position:relative}
-[data-sec]::before{content:attr(data-sec);position:absolute;bottom:100%;left:4px;margin-bottom:9px;font:600 12px/1 "Noto Sans KR",system-ui,sans-serif;letter-spacing:.02em;color:var(--mute);white-space:nowrap;pointer-events:none;opacity:.85}
+.debug [data-sec]::before{content:attr(data-sec);position:absolute;bottom:100%;left:4px;margin-bottom:9px;font:600 12px/1 "Noto Sans KR",system-ui,sans-serif;letter-spacing:.02em;color:var(--mute);white-space:nowrap;pointer-events:none;opacity:.85}
 header[data-sec]{margin-top:24px}
 .tabs[data-sec]{margin-top:var(--sg)}
 .dash,.slots,.guide,.chatwrap,.packs,.shelf,.snbar,.logg{margin-top:var(--sg)!important}
 .adjnote[data-sec]{margin-top:var(--sg)!important}
 .foot[data-sec]{margin-top:var(--sg)}
 .logg{row-gap:var(--sg)}
-.dash{padding-top:clamp(36px,4vw,44px)!important}
-.dash [data-sec]::before{margin-bottom:8px;left:0}
-.quote[data-sec]{margin-top:40px}
-@media(max-width:900px){.rings[data-sec]{margin-top:26px}}
+.debug .dash{padding-top:clamp(36px,4vw,44px)!important}
+.debug .dash [data-sec]::before{margin-bottom:8px;left:0}
+.debug .quote[data-sec]{margin-top:40px}
+@media(max-width:900px){.debug .rings[data-sec]{margin-top:26px}}
 .eat{display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border-radius:11px;background:var(--sf2);border:1px solid var(--line);flex:none}
 .eat button{all:unset;cursor:pointer;text-align:center;padding:5px 12px;border-radius:8px;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
 .eat button:hover{color:var(--ink)}
@@ -268,7 +283,7 @@ header[data-sec]{margin-top:24px}
 .abar i span{font-size:11px;font-weight:700;color:var(--sf);white-space:nowrap;padding:0 4px}
 .abar u{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink);opacity:.6}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:20px}
-.mcol{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:16px;background:var(--sf2);border-top:4px solid var(--c)}
+.mcol{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:16px;background:var(--sf2)}
 .mcol.skip{opacity:.6;border-top-style:dashed}
 .mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .mh b{font-size:15px;font-weight:900}.mh small{font-size:12px;color:var(--mute);white-space:nowrap}
@@ -315,6 +330,15 @@ header[data-sec]{margin-top:24px}
 .hbtns{display:flex;gap:8px;align-items:center;flex:none}
 .pop{position:relative}
 .xmenu{z-index:20}
+.xmenu.left{right:auto;left:0}
+.tzsel{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);width:100%}
+/* Plan tab: step back through the last few days */
+.daynav{display:flex;gap:4px;align-items:center}
+.daynav button{all:unset;cursor:pointer;min-width:32px;height:32px;padding:0 8px;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:color-mix(in oklab,var(--sf) 60%,transparent);display:grid;place-items:center;font-weight:900;font-size:18px}
+.daynav button.totoday{font-size:13px}
+.daynav button:disabled{opacity:.35;cursor:default}
+.daynav button:focus-visible{outline:2px solid var(--ink)}
+.pastnote{margin:10px 0 0;font-size:13px;font-weight:700;color:var(--e)}
 .xmenu button[aria-checked=true]{background:var(--sf2)}
 .xmenu button[aria-checked=true] b::after{content:" ✓"}
 #langMenu{width:160px}
@@ -405,7 +429,60 @@ header[data-sec]{margin-top:24px}
 @media(max-width:760px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))!important}.gymchip{grid-column:1/-1;flex-direction:row;padding:6px}.addsnack{grid-column:1/-1;flex-direction:row;border:1px dashed var(--line);padding:8px}.addsnack svg{transform:rotate(90deg)}.addsnack .p{display:none!important}.addsnack .a{display:block!important}.guide{grid-template-columns:1fr}}
 @media(max-width:600px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:1fr}.chart{gap:2px}.col b{display:none}}
 
-.gbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:light-dark(#ffffff,#1f2229);color:var(--ink);font-weight:700;font-size:15px}
-.gbtn:hover{border-color:var(--ink)}.gbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.gbtn svg{width:20px;height:20px}
+/* header account button: a light runs around the border while signed in */
+.acct{position:relative;overflow:hidden;isolation:isolate;box-sizing:border-box}
+.acct.on{border-color:transparent}
+.acct.on::before{content:"";position:absolute;inset:-50%;z-index:-2;background:conic-gradient(transparent 0 62%,#4285f4 72%,#34a853 80%,#fbbc05 88%,#ea4335 96%,transparent);animation:acctspin 2.4s linear infinite}
+.acct.on::after{content:"";position:absolute;inset:2px;z-index:-1;border-radius:12px;background:var(--sf)}
+@keyframes acctspin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.acct.on::before{animation:none}}
 .signin-gate{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:14px;border-radius:14px;background:var(--sf2)}
+
+/* Korean wraps between words, not inside them ("기록용", not "기/록용"); very long tokens may still break */
+body{word-break:keep-all;overflow-wrap:break-word}
+
+/* ---------- phones (≤600px): nothing wider than the screen, no words broken mid-label ---------- */
+@media(max-width:600px){
+  /* header: tabs on one full-width row, icons on the next; menus open across the whole icon row */
+  .navrow{gap:10px}
+  .navrow .tabs{flex:1 1 100%;min-width:0;height:44px}
+  .navrow .tabs button{padding-inline:8px}
+  .hbtns{position:relative;flex:1 1 100%;gap:6px}
+  .hbtns .pop{position:static}
+  .navrow .themebtn{width:44px;height:44px}
+  .xmenu,.xmenu.left{left:0;right:0;width:auto!important}
+
+  /* dashboard: date on one line, decorative figure hidden, rings sized to fit two side by side */
+  .date{flex-wrap:wrap;gap:8px 12px}
+  .date b{white-space:nowrap}
+  .date .lift{display:none}
+  .daynav{margin-left:auto}
+  .rings{gap:8px}
+  .rg .ring,.dash .rg .ring{width:clamp(116px,37vw,150px)}
+  .dash .rg .mid .num,.rg .mid .num{font-size:32px}
+  .dash .rl,.dash .rg .status,.rl,.rg .status{font-size:12px}
+  .rg .status{padding:3px 8px}
+
+  /* workout tips: four choices as a 2×2 grid instead of four squeezed, wrapped labels */
+  .gtop .seg{flex:1 1 100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gtop .seg button{white-space:nowrap;font-size:13px}
+
+  /* menu shelves: the meal name never splits; the eat/skip toggle drops to its own line if needed */
+  .sh{flex-wrap:wrap;gap:8px 8px}
+  .sh h2{white-space:nowrap}
+  .sh .gl{font-size:12px;padding:3px 8px}
+  .sh .eat button{padding:5px 10px}
+  .blk{aspect-ratio:auto;min-height:148px;padding:10px}
+  .blk .t{font-size:14px}
+  .blk .ds{font-size:12px;-webkit-line-clamp:2}
+
+  /* "add snack" bar: title on one line, the hint underneath */
+  .snbar{flex-wrap:wrap;gap:2px 10px;padding:12px 14px;white-space:nowrap}
+  .snbar small{flex:1 1 100%;white-space:normal;padding-left:30px}
+
+  /* goal tab: segmented choices with three options get the full row */
+  .fld:has(.pseg){grid-column:1/-1}
+  .pseg button{font-size:12px;padding:8px 2px}
+}
+/* the smallest phones (320px): a food card's kcal goes under its protein number */
+@media(max-width:359px){.blk .g .kc{display:block;margin:2px 0 0}}

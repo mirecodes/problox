@@ -15,7 +15,10 @@ const morning = new Date(2026, 0, 1, 5, 0);
 describe("targets", () => {
   it("uses Mifflin-St Jeor × activity, rounded", () => {
     expect(Math.round(bodyCalc(body).tdee)).toBe(2682);
-    expect(targets(body, "lean")).toMatchObject({ p: [135, 150], k: [2900, 3000] });
+    // 7-day-average windows: lean +5–15%, bulk +10–20% (Iraki 2019); cut = 0.5–1% BW/week (Helms 2014)
+    expect(targets(body, "lean")).toMatchObject({ p: [135, 150], k: [2800, 3100] });
+    expect(targets(body, "bulk")).toMatchObject({ k: [2950, 3200] });
+    expect(targets(body, "cut")).toMatchObject({ k: [1850, 2250] });
   });
 });
 

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { tr, type Lang } from "./i18n";
-import { planToLog, targets, today } from "./lib/calc";
+import { DEVICE_TZ, planToLog, setTimeZone, targets, today, validTz, wallNow } from "./lib/calc";
 import { cloudStore, KEYS, localStore, migrateLocal, readLocal, supabase, writeLocal, type Store } from "./lib/store";
-import type { Block, ChatMsg, DayLog, DayState, GoalKey, MealKey, ModeKey, Profile, Tab, Theme } from "./types";
+import type { Block, ChatMsg, DayLog, DayState, GoalKey, MealKey, ModeKey, PlanSync, Profile, Tab, Theme } from "./types";
 
 interface Prefs {
   theme: Theme | null;
@@ -11,10 +11,16 @@ interface Prefs {
   tab: Tab;
   mode: ModeKey;
   goal: GoalKey;
+  /** region (IANA time zone): when the day resets, independent of language */
+  tz: string;
 }
-const DEFAULT_PREFS: Prefs = { theme: null, lang: "ko", tab: "plan", mode: "pre", goal: "lean" };
+const DEFAULT_PREFS: Prefs = { theme: null, lang: "ko", tab: "plan", mode: "pre", goal: "lean", tz: DEVICE_TZ };
+// before anything reads today(): the stored region decides which day it is
+setTimeZone(readLocal<Partial<Prefs>>(KEYS.prefs, {}).tz);
+/** how many days back (besides today) the Plan tab can reopen and edit */
+export const EDIT_DAYS = 7;
 export const DEFAULT_PROFILE: Profile = { h: 176, w: 75, m: 37, age: "", sex: "", act: "mid", tw: "", tm: "", updated: 0 };
-const emptyDay = (): DayState => ({ date: today(), sel: {}, snacks: { s1: false, s2: false }, skips: [], custom: { b: [], s1: [], l: [], s2: [], d: [], e: [] } });
+const emptyDay = (): DayState => ({ date: today(), sel: {}, snacks: { s1: false, s2: false }, skips: [], custom: { b: [], s1: [], l: [], s2: [], d: [], e: [] }, updated: 0 });
 
 function loadDay(): DayState {
   const d = readLocal<DayState | null>(KEYS.day, null);
@@ -34,6 +40,17 @@ function useApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [store, setStore] = useState<Store>(localStore);
   const [syncError, setSyncError] = useState("");
+  const [viewDate, setViewDate] = useState(today);
+  setTimeZone(prefs.tz);
+  /** false until the account's copy of today has been read: nothing is written before that, so a
+   *  device that was just opened can't overwrite what another device saved */
+  const [hydrated, setHydrated] = useState(false);
+  const dayRef = useRef(day);
+  dayRef.current = day;
+  const chatRef = useRef(chat);
+  chatRef.current = chat;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   const t = useCallback((s: string) => tr(s, prefs.lang), [prefs.lang]);
   const tg = useMemo(() => targets(profile, prefs.goal), [profile, prefs.goal]);
@@ -67,44 +84,106 @@ function useApp() {
     migrateLocal(cs).catch(() => {}).finally(() => setStore(cs));
   }, [session]);
 
-  /* load logs + profile whenever the store changes */
+  /* pull the account's copy: logs, profile (with goal and mode) and today's plan; the newer side wins */
+  const pull = useCallback(async (s: Store) => {
+    const [l, p, plan] = await Promise.all([s.loadLogs(), s.loadProfile(), s.loadPlan(today())]);
+    setLogs((cur) => ({ ...cur, ...l }));
+    if (p && (p.updated ?? 0) > (profileRef.current.updated ?? 0)) {
+      setProfileState({ ...DEFAULT_PROFILE, ...p });
+      writeLocal(KEYS.profile, p);
+      setPrefs((cur) => ({ ...cur, ...(p.goal ? { goal: p.goal } : {}), ...(p.mode ? { mode: p.mode } : {}), ...(validTz(p.tz) ? { tz: p.tz } : {}) }));
+    }
+    if (plan && plan.day.date === today() && plan.updated > (dayRef.current.updated ?? 0)) {
+      setDay({ ...emptyDay(), ...plan.day, custom: { ...emptyDay().custom, ...plan.day.custom }, updated: plan.updated });
+      setChat({ date: today(), msgs: Array.isArray(plan.chat) ? plan.chat : [] });
+    }
+  }, []);
+
   useEffect(() => {
     let live = true;
-    store.loadLogs().then((l) => live && setLogs(l)).catch(() => live && setSyncError("load"));
-    store.loadProfile().then((p) => {
-      if (live && p && (p.updated ?? 0) >= (profile.updated ?? 0)) setProfileState({ ...DEFAULT_PROFILE, ...p });
-    }).catch(() => {});
+    setHydrated(false);
+    pull(store)
+      .catch((e) => live && setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "load"))
+      .finally(() => live && setHydrated(true));
     return () => {
       live = false;
     };
-    // profile.updated is read once per store switch on purpose
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store]);
+  }, [store, pull]);
 
-  /* today's plan is the log: write it whenever it changes */
+  /* pick up changes made on another device: when the app comes back to the front, and every minute while open */
+  useEffect(() => {
+    if (store.kind !== "cloud") return;
+    const refresh = () => document.visibilityState === "visible" && pull(store).catch(() => {});
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    const id = window.setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(id);
+    };
+  }, [store, pull]);
+
+  /* today's plan is the log: write it when THIS device changed something, never just because it opened */
   const lastSaved = useRef("");
   useEffect(() => {
     const items = planToLog(day, tg.p[0]);
-    const key = store.kind + JSON.stringify(items);
+    // the picks ride along (without the chat) so this day stays editable after midnight
+    const log: DayLog = { date: day.date, items, plan: { day, chat: [], updated: day.updated ?? 0 } };
+    setLogs((l) => (JSON.stringify([l[day.date]?.items, l[day.date]?.plan?.day]) === JSON.stringify([items, day]) ? l : { ...l, [day.date]: log }));
+    if (!hydrated || !(day.updated ?? 0)) return;
+    const key = store.kind + day.updated + JSON.stringify(items) + chat.msgs.length;
     if (key === lastSaved.current) return;
     lastSaved.current = key;
-    const log: DayLog = { date: day.date, items };
-    setLogs((l) => ({ ...l, [day.date]: log }));
-    store.saveDay(log).then(() => setSyncError("")).catch(() => setSyncError("save"));
-  }, [day, tg.p, store]);
-
-  /* midnight: a new day starts blank */
-  useEffect(() => {
-    const n = new Date();
-    const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 5);
+    const plan: PlanSync = { day, chat: chat.msgs, updated: day.updated ?? Date.now() };
     const id = window.setTimeout(() => {
-      setDay(emptyDay());
-      setChat({ date: today(), msgs: [] });
-    }, next.getTime() - n.getTime());
+      Promise.all([store.saveDay(log), store.savePlan(day.date, plan)])
+        .then(() => setSyncError(""))
+        .catch((e) => setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "save"));
+    }, 400);
     return () => window.clearTimeout(id);
-  }, [day.date]);
+  }, [day, chat, tg.p, store, hydrated]);
 
-  const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
+  /* midnight in the chosen region (or a region change that lands on another date): a new day starts blank */
+  useEffect(() => {
+    const rollover = () => {
+      setDay(emptyDay());
+      setViewDate(today());
+      setChat({ date: today(), msgs: [] });
+    };
+    if (day.date !== today()) {
+      rollover();
+      return;
+    }
+    const n = wallNow();
+    const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 5);
+    const id = window.setTimeout(rollover, next.getTime() - n.getTime());
+    return () => window.clearTimeout(id);
+  }, [day.date, prefs.tz]);
+
+  /* the day shown in the Plan tab: today, or one of the last EDIT_DAYS days */
+  const isToday = viewDate === day.date;
+  const viewLog = logs[viewDate];
+  const viewPlan = viewLog?.plan?.day;
+  const shownDay: DayState = isToday ? day : { ...emptyDay(), ...viewPlan, custom: { ...emptyDay().custom, ...viewPlan?.custom }, date: viewDate };
+  // days logged before picks were stored have nothing to reopen, so they stay read-only instead of being wiped
+  const editable = isToday || !!viewPlan || !viewLog?.items.length;
+  const updateDay = (fn: (d: DayState) => DayState) => {
+    if (isToday) return setDay((d) => ({ ...fn(d), updated: Date.now() }));
+    if (!editable || !hydrated) return;
+    const next = { ...fn(shownDay), updated: Date.now() };
+    const plan: PlanSync = { day: next, chat: viewLog?.plan?.chat ?? [], updated: next.updated };
+    const log: DayLog = { date: viewDate, items: planToLog(next, tg.p[0]), plan };
+    setLogs((l) => ({ ...l, [viewDate]: log }));
+    Promise.all([store.saveDay(log), store.savePlan(viewDate, plan)])
+      .then(() => setSyncError(""))
+      .catch((e) => setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "save"));
+  };
+
+  const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => {
+    setPrefs((p) => ({ ...p, [k]: v }));
+    if (k === "goal" || k === "mode" || k === "tz") setProfile({ [k]: v } as Partial<Profile>); // these follow the account
+  };
   const profileTimer = useRef<number | undefined>(undefined);
   const setProfile = (patch: Partial<Profile>) => {
     setProfileState((p) => {
@@ -117,15 +196,17 @@ function useApp() {
   };
 
   const actions = {
+    /* picks, skips and snacks act on the day shown in the Plan tab (today or a past day) */
     pick(k: MealKey, id: string) {
-      setDay((d) => (d.skips.includes(k) ? d : { ...d, sel: { ...d.sel, [k]: d.sel[k] === id ? undefined : id } }));
+      updateDay((d) => (d.skips.includes(k) ? d : { ...d, sel: { ...d.sel, [k]: d.sel[k] === id ? undefined : id } }));
     },
     setSkip(k: MealKey, on: boolean) {
-      setDay((d) => ({ ...d, skips: on ? [...d.skips.filter((x) => x !== k), k] : d.skips.filter((x) => x !== k) }));
+      updateDay((d) => ({ ...d, skips: on ? [...d.skips.filter((x) => x !== k), k] : d.skips.filter((x) => x !== k) }));
     },
     setSnack(k: "s1" | "s2", on: boolean) {
-      setDay((d) => ({ ...d, snacks: { ...d.snacks, [k]: on } }));
+      updateDay((d) => ({ ...d, snacks: { ...d.snacks, [k]: on } }));
     },
+    /* Food Chat cards always go to today */
     /** add or replace a Food Chat card and select it */
     putCard(k: MealKey, card: Block) {
       setDay((d) => {
@@ -133,14 +214,15 @@ function useApp() {
         const exists = list.some((c) => c.id === card.id);
         const custom = { ...d.custom, [k]: exists ? list.map((c) => (c.id === card.id ? card : c)) : [card, ...list].slice(0, 6) };
         const snacks = k === "s1" || k === "s2" ? { ...d.snacks, [k]: true } : d.snacks;
-        return { ...d, custom, snacks, sel: { ...d.sel, [k]: card.id }, skips: d.skips.filter((x) => x !== k) };
+        return { ...d, custom, snacks, sel: { ...d.sel, [k]: card.id }, skips: d.skips.filter((x) => x !== k), updated: Date.now() };
       });
     },
     replaceCards(fn: (c: DayState["custom"]) => DayState["custom"]) {
-      setDay((d) => ({ ...d, custom: fn(d.custom) }));
+      setDay((d) => ({ ...d, custom: fn(d.custom), updated: Date.now() }));
     },
     pushChat(m: ChatMsg) {
       setChat((c) => ({ date: c.date, msgs: [...c.msgs, m].slice(-30) }));
+      setDay((d) => ({ ...d, updated: Date.now() }));
     },
     /** Google OAuth: redirects to Google and back to this page */
     async signIn() {
@@ -153,7 +235,8 @@ function useApp() {
     },
   };
 
-  return { prefs, setPref, day, chat, profile, setProfile, logs, session, store, syncError, t, tg, actions, cloudReady: !!supabase };
+  /** today's state, whatever day the Plan tab shows (Food Chat works on today only) */
+  return { prefs, setPref, day: shownDay, todayDay: day, viewDate, setViewDate, isToday, editable, chat, profile, setProfile, logs, session, store, syncError, hydrated, t, tg, actions, cloudReady: !!supabase };
 }
 
 export type App = ReturnType<typeof useApp>;

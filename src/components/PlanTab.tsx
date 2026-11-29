@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { GOALS, MODES, PACKS, QUOTES, TIMES } from "../data/meals";
-import { allItems, BY_KEY, fmt, isPast, plan, PROTEIN_MAX, SHELF_ORDER, slotKcal } from "../lib/calc";
-import { useAppState } from "../state";
+import { addDays, allItems, BY_KEY, clockFor, fmt, isPast, plan, PROTEIN_MAX, SHELF_ORDER, slotKcal, today, wallNow } from "../lib/calc";
+import { EDIT_DAYS, useAppState } from "../state";
 import type { GoalKey, MealKey, ModeKey } from "../types";
 import { Chevron, colorKey, EatToggle, Icon, Ring } from "./common";
 import { FoodChat } from "./FoodChat";
@@ -11,12 +11,16 @@ const MOVES = ["mv0", "mv1", "mv2", "mv3", "mv4", "mv5", "mv6", "mv7", "mv8", "m
 const EN: Record<MealKey, string> = { b: "Breakfast", s1: "Snack 1", l: "Lunch", s2: "Snack 2", d: "Dinner", e: "Extra" };
 
 export function PlanTab() {
-  const { prefs, setPref, day, actions, t, tg } = useAppState();
+  const { prefs, setPref, day, actions, t, tg, viewDate, setViewDate, isToday, editable } = useAppState();
   const P = useMemo(() => plan(day, tg.p[0]), [day, tg.p]);
   const M = MODES[prefs.mode];
   const goal = GOALS[prefs.goal];
+  const past = (k: MealKey) => isPast(k, clockFor(day.date));
 
-  const now = new Date();
+  const now = wallNow();
+  const [vy, vm, vd] = viewDate.split("-").map(Number);
+  const shown = new Date(vy, vm - 1, vd);
+  const oldest = addDays(today(), -EDIT_DAYS);
   const doy = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 864e5);
   const q = QUOTES[doy % QUOTES.length];
 
@@ -35,10 +39,17 @@ export function PlanTab() {
       <div className="card dash" data-sec="Dashboard">
         <div>
           <div className="date">
-            <span className="num">{now.getDate()}</span>
-            <div><b>{t(`${now.getFullYear()}년 ${now.getMonth() + 1}월`)}</b><span>{t(WEEK[now.getDay()])}</span></div>
+            <span className="num">{shown.getDate()}</span>
+            <div><b>{t(`${shown.getFullYear()}년 ${shown.getMonth() + 1}월`)}</b><span>{t(WEEK[shown.getDay()])}</span></div>
+            {/* the last EDIT_DAYS days can be reopened and edited */}
+            <div className="daynav">
+              <button aria-label={t("이전 날")} disabled={viewDate <= oldest} onClick={() => setViewDate(addDays(viewDate, -1))}>‹</button>
+              <button aria-label={t("다음 날")} disabled={isToday} onClick={() => setViewDate(addDays(viewDate, 1))}>›</button>
+              {!isToday && <button className="totoday" onClick={() => setViewDate(today())}>{t("오늘")}</button>}
+            </div>
             <Icon name={MOVES[doy % 10]} className="lift" />
           </div>
+          {!isToday && <p className="pastnote">{t(editable ? "지난 날을 고치고 있어요. 바꾸면 그날 기록에 바로 저장돼요." : "이 날은 예전 방식으로 기록돼서 고칠 수 없어요. 기록 탭에서 볼 수 있어요.")}</p>}
           <blockquote className="quote" data-sec="Quote">
             <p>{prefs.lang === "en" ? `“${q[1]}”` : `“${q[0]}”`}</p>
             {prefs.lang !== "en" && <p className="en">{q[1]}</p>}
@@ -62,11 +73,13 @@ export function PlanTab() {
           <div className="rg">
             <div className="ring"><Ring vals={segs.map((s) => [s.c, s.kc])} max={KMAX} ticks={tg.k} /><div className="mid"><span className="num">{fmt(ktot)}</span><small>kcal</small></div></div>
             <span className="rl">{t(`목표 ${fmt(tg.k[0])}–${fmt(tg.k[1])}`)}</span>
-            <span className="status" style={{ color: ktot < tg.k[0] || ktot > tg.k[1] + 150 ? "var(--e)" : "var(--l)" }}>{t(kStatus)}</span>
+            <span className="status" style={{ color: ktot < tg.k[0] || ktot > tg.k[1] ? "var(--e)" : "var(--l)" }}>{t(kStatus)}</span>
           </div>
         </div>
       </div>
 
+      {/* a past day without stored picks is shown read-only: disabling the fieldset disables every button inside */}
+      <fieldset disabled={!editable} style={{ all: "unset", display: "contents" }}>
       <div className="slots" data-sec="Meal Slots" style={{ gridTemplateColumns: `repeat(${P.ord.length},minmax(0,1fr))` }}>
         {P.ord.map((k) => {
           const m = BY_KEY[k], r = P.res[k], it = r.it, isS = k[0] === "s";
@@ -114,9 +127,10 @@ export function PlanTab() {
         <p className="why">{t(M.why)}</p>
       </div>
 
-      <FoodChat />
+      {isToday && <FoodChat />}
 
       {SHELF_ORDER.map((k) => renderShelf(k, M.rec))}
+      </fieldset>
 
       <div className="card packs" data-sec="Pack Splits">
         <h3>{t("장보기 한 팩 = 몇 끼")}</h3>
@@ -135,12 +149,12 @@ export function PlanTab() {
     if (isS && !day.snacks[k as "s1" | "s2"]) {
       return (
         <button key={k} className="snbar" data-sec={`Menu · ${EN[k]} (off)`} aria-expanded="false" onClick={() => actions.setSnack(k as "s1" | "s2", true)}>
-          <Chevron />{t(`${m.name} 추가`)} <small>{t(m.where ?? "")}{isPast(k) ? t(" · 시간이 지났어요. 이미 먹었다면 기록용으로만 켜세요") : ""}</small>
+          <Chevron />{t(`${m.name} 추가`)} <small>{t(m.where ?? "")}{isToday && past(k) ? t(" · 시간이 지났어요. 이미 먹었다면 기록용으로만 켜세요") : ""}</small>
         </button>
       );
     }
     const off = day.skips.includes(k);
-    const past = isPast(k);
+    const gone = past(k);
     return (
       <section key={k} className={`card shelf c-${k}${off ? " off" : ""}`} data-sec={`Menu · ${EN[k]}`}>
         <div className="sh">
@@ -155,8 +169,8 @@ export function PlanTab() {
         <div className="blocks">
           {allItems(day, k).map((it) => {
             const badge = it.custom ? <span className="tday">{t("오늘 기록")}</span>
-              : !past && goal.sel[k] === it.id ? <span className="rec">{t(`${goal.name} 추천`)}</span>
-              : !past && recs.includes(it.id) ? <span className="rec" style={{ background: "var(--sf)", color: "var(--c)", border: "1.5px solid var(--c)" }}>{t("운동 팁")}</span>
+              : !gone && goal.sel[k] === it.id ? <span className="rec">{t(`${goal.name} 추천`)}</span>
+              : !gone && recs.includes(it.id) ? <span className="rec" style={{ background: "var(--sf)", color: "var(--c)", border: "1.5px solid var(--c)" }}>{t("운동 팁")}</span>
               : <span className="id">{it.id[0] === "C" ? "" : it.id}</span>;
             return (
               <button key={it.id} className={`blk${it.custom ? " custom" : ""}`} aria-pressed={!off && day.sel[k] === it.id} disabled={off} onClick={() => actions.pick(k, it.id)}>

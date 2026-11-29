@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { TIMES } from "../data/meals";
-import { addDays, BY_KEY, dayKcal, dayProtein, fmt, num, PROTEIN_MAX, SHELF_ORDER, today } from "../lib/calc";
+import { addDays, BY_KEY, dayKcal, dayProtein, fmt, num, PROTEIN_MAX, SHELF_ORDER, today, wallNow } from "../lib/calc";
 import { useAppState } from "../state";
 import type { LogItem } from "../types";
 import { colorKey, mealClass, Ring } from "./common";
@@ -14,8 +14,11 @@ export function LogTab() {
   const eaten = items.filter((i) => !i.skip);
   const pt = dayProtein(items), kt = dayKcal(items);
   const KM = Math.round((tg.k[1] * 1.18) / 100) * 100;
-  const n = new Date();
-  const pOk = pt >= tg.p[0], kOk = kt >= tg.k[0] && kt <= tg.k[1] + 150;
+  const n = wallNow();
+  // calories are judged on the 7-day average of logged days (docs/nutrition-evidence.md §3); protein per day
+  const last7 = Array.from({ length: 7 }, (_, i) => dayKcal(logs[addDays(d, -i)]?.items ?? [])).filter((v) => v > 0);
+  const k7 = last7.length ? Math.round(last7.reduce((s, v) => s + v, 0) / last7.length) : 0;
+  const pOk = pt >= tg.p[0], kOk = k7 >= tg.k[0] && k7 <= tg.k[1];
   const rows = [...items].sort((a, b) => SHELF_ORDER.indexOf(a.m) - SHELF_ORDER.indexOf(b.m));
 
   const W = num(profile.w) ?? 75;
@@ -28,13 +31,13 @@ export function LogTab() {
   const avg = (a: number[]) => { const x = a.slice(-7).filter((v) => v > 0); return x.length ? Math.round(x.reduce((s, v) => s + v, 0) / x.length) : 0; };
 
   return (
-    <section>
+    <section id="tab-log">
       <div className="card lcard ltop" data-sec="Today Summary">
         <div>
           <div className="date"><span className="num">{n.getDate()}</span><div><b>{t(`${n.getFullYear()}년 ${n.getMonth() + 1}월`)}</b><span>{t(WEEK[n.getDay()])}</span></div></div>
           <div className="done">
             <span className={pOk ? "ok" : "no"}>{t(pOk ? "단백질 달성 ✓" : `단백질 ${Math.round(tg.p[0] - pt)}g 부족`)}</span>
-            <span className={kOk ? "ok" : "no"}>{t(kOk ? "칼로리 범위 안 ✓" : kt < tg.k[0] ? `칼로리 ${fmt(tg.k[0] - kt)} 부족` : `칼로리 ${fmt(kt - tg.k[1])} 초과`)}</span>
+            <span className={kOk ? "ok" : "no"}>{t(kOk ? `칼로리 7일 평균 ${fmt(k7)} · 범위 안 ✓` : k7 < tg.k[0] ? `칼로리 7일 평균 ${fmt(k7)} · ${fmt(tg.k[0] - k7)} 부족` : `칼로리 7일 평균 ${fmt(k7)} · ${fmt(k7 - tg.k[1])} 초과`)}</span>
             <span>{t(`${tg.name} 기준`)}</span>
           </div>
         </div>
@@ -62,12 +65,12 @@ export function LogTab() {
 
       <History title="최근 14일 단백질" days={days} vals={pv} max={PROTEIN_MAX} band={tg.p} ok={(v) => v >= tg.p[0]} label={`${tg.p[0]}–${tg.p[1]}g`}
         stats={[[`${avg(pv)}g`, "7일 평균"], [`${pv.filter((v) => v >= tg.p[0]).length}/14`, "목표 달성일"], [String(pv.filter((v) => v > 0).length), "기록한 날"]]} />
-      <History title="최근 14일 칼로리" days={days} vals={kv} max={KM} band={tg.k} ok={(v) => v >= tg.k[0] && v <= tg.k[1] + 150} label={`${fmt(tg.k[0])}–${fmt(tg.k[1])}`} kcal
-        stats={[[fmt(avg(kv)), "7일 평균 kcal"], [`${kv.filter((v) => v >= tg.k[0] && v <= tg.k[1] + 150).length}/14`, "범위 안인 날"], [String(kv.filter((v) => v > 0).length), "칼로리 기록"]]} />
+      <History title="최근 14일 칼로리" days={days} vals={kv} max={KM} band={tg.k} ok={(v) => v >= tg.k[0] && v <= tg.k[1]} label={`${fmt(tg.k[0])}–${fmt(tg.k[1])}`} kcal
+        stats={[[fmt(avg(kv)), "7일 평균 kcal"], [`${kv.filter((v) => v >= tg.k[0] && v <= tg.k[1]).length}/14`, "범위 안인 날"], [String(kv.filter((v) => v > 0).length), "칼로리 기록"]]} />
       <p className="note">
         {t("이 탭은 식단 탭에서 고른 블록으로만 계산돼요.")}{" "}
         {t(store.kind === "cloud" ? "기록은 계정에 저장돼 다른 기기에서도 보여요." : "기록은 이 브라우저에만 저장돼요.")}
-        {syncError && <span style={{ color: "var(--e)" }}> {t("저장에 실패했어요. 잠시 후 다시 시도해 주세요.")}</span>}
+        {syncError && <span style={{ color: "var(--e)" }}> {t(syncError === "schema" ? "기기 간 동기화용 열이 데이터베이스에 없어요. Supabase에서 supabase/schema.sql을 다시 실행해 주세요." : "저장에 실패했어요. 잠시 후 다시 시도해 주세요.")}</span>}
       </p>
     </section>
   );
