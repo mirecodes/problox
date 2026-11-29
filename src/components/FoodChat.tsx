@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BY_KEY, tzCity, wallNow } from "../lib/calc";
+import { BY_KEY, regionName, wallNow } from "../lib/calc";
 import { askLog, askRecalc, FoodApiError, shrinkImage } from "../lib/foodApi";
 import { useAppState } from "../state";
 import type { Block, MealKey, Part } from "../types";
@@ -109,7 +109,7 @@ export function FoodChat() {
           <div>
             <h3>{t("먹은 음식 알려주기")}</h3>
             <p className="sub2">{t("목록에 없는 음식도 글이나 사진으로 보내면 Claude가 단백질과 칼로리를 추정해 오늘 기록에 넣어요.")}</p>
-            <p className="sub2" style={{ fontSize: 13 }}>{t("대화는 매일")} <b style={{ color: "var(--ink)" }}>{t("자정")} (00:00, {tzCity(prefs.tz)})</b>{t("에 비워져요. 기록한 음식은 기록 탭에 그대로 남아요.")}</p>
+            <p className="sub2" style={{ fontSize: 13 }}>{t("대화는 매일")} <b style={{ color: "var(--ink)" }}>{t("자정")} (00:00, {regionName(prefs.tz, prefs.lang)})</b>{t("에 비워져요. 기록한 음식은 기록 탭에 그대로 남아요.")}</p>
           </div>
           {missing.length > 0 && !locked && <button className="reset" type="button" disabled={busy} onClick={recalc}>{t("칼로리 빠진 기록 다시 계산")}</button>}
         </div>

@@ -3,14 +3,12 @@ import { useAppState } from "../state";
 import { exportFile } from "../lib/export";
 import type { Tab } from "../types";
 import { GoogleLogo } from "./common";
-import { DEVICE_TZ, tzCity } from "../lib/calc";
+import { regionLabel, regionOptions } from "../lib/calc";
 
 const GLOBE = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>;
 const SUN = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>;
 const MOON = <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" /></svg>;
 const PIN = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
-/** every IANA time zone the browser knows */
-const TZS: string[] = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [DEVICE_TZ];
 const UP =<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 19h14" /></svg>;
 
 const systemDark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
@@ -83,12 +81,12 @@ export function Header() {
             )}
           </div>
           <div className="pop">
-            <button className="themebtn" aria-label={t("지역")} title={`${t("지역")}: ${tzCity(prefs.tz)}`} aria-haspopup="true" aria-expanded={open === "tz"} onClick={() => setOpen(open === "tz" ? "" : "tz")}>{PIN}</button>
+            <button className="themebtn" aria-label={t("지역")} title={`${t("지역")}: ${regionLabel(prefs.tz, prefs.lang)}`} aria-haspopup="true" aria-expanded={open === "tz"} onClick={() => setOpen(open === "tz" ? "" : "tz")}>{PIN}</button>
             {open === "tz" && (
               <div className="xmenu" role="dialog" aria-label={t("지역")}>
                 <p>{t("식단·기록의 하루가 이 지역의 자정에 바뀌어요.")}</p>
                 <select className="tzsel" value={prefs.tz} aria-label={t("지역")} onChange={(e) => setPref("tz", e.target.value)}>
-                  {TZS.map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+                  {regionOptions(prefs.tz).map((z) => <option key={z} value={z}>{regionLabel(z, prefs.lang)}</option>)}
                 </select>
               </div>
             )}

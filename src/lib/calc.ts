@@ -24,6 +24,46 @@ export const setTimeZone = (tz: unknown) => { TZ = validTz(tz) ? tz : DEVICE_TZ;
 export const timeZone = () => TZ;
 /** "Europe/Zurich" → "Zurich" */
 export const tzCity = (tz: string) => (tz.split("/").pop() ?? tz).replace(/_/g, " ");
+
+/** the region menu: one major city per common time zone — [IANA zone, Korean name, English name] */
+export const REGIONS: [string, string, string][] = [
+  ["Pacific/Honolulu", "호놀룰루", "Honolulu"], ["America/Anchorage", "앵커리지", "Anchorage"],
+  ["America/Los_Angeles", "로스앤젤레스", "Los Angeles"], ["America/Denver", "덴버", "Denver"],
+  ["America/Mexico_City", "멕시코시티", "Mexico City"], ["America/Chicago", "시카고", "Chicago"],
+  ["America/New_York", "뉴욕", "New York"], ["America/Toronto", "토론토", "Toronto"],
+  ["America/Sao_Paulo", "상파울루", "São Paulo"], ["Europe/London", "런던", "London"],
+  ["Europe/Lisbon", "리스본", "Lisbon"], ["Europe/Paris", "파리", "Paris"], ["Europe/Berlin", "베를린", "Berlin"],
+  ["Europe/Zurich", "취리히", "Zurich"], ["Europe/Rome", "로마", "Rome"], ["Europe/Madrid", "마드리드", "Madrid"],
+  ["Africa/Cairo", "카이로", "Cairo"], ["Africa/Johannesburg", "요하네스버그", "Johannesburg"],
+  ["Europe/Athens", "아테네", "Athens"], ["Europe/Istanbul", "이스탄불", "Istanbul"], ["Europe/Moscow", "모스크바", "Moscow"],
+  ["Asia/Dubai", "두바이", "Dubai"], ["Asia/Kolkata", "뉴델리", "New Delhi"], ["Asia/Bangkok", "방콕", "Bangkok"],
+  ["Asia/Ho_Chi_Minh", "호찌민", "Ho Chi Minh City"], ["Asia/Jakarta", "자카르타", "Jakarta"],
+  ["Asia/Singapore", "싱가포르", "Singapore"], ["Asia/Shanghai", "베이징", "Beijing"], ["Asia/Hong_Kong", "홍콩", "Hong Kong"],
+  ["Asia/Taipei", "타이베이", "Taipei"], ["Asia/Manila", "마닐라", "Manila"], ["Asia/Seoul", "서울", "Seoul"],
+  ["Asia/Tokyo", "도쿄", "Tokyo"], ["Australia/Sydney", "시드니", "Sydney"], ["Pacific/Auckland", "오클랜드", "Auckland"],
+];
+/** "GMT+9", "GMT-5", "GMT+5:30" right now (follows summer time) */
+export function gmtOffset(tz: string, at = new Date()) {
+  try {
+    const s = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortOffset" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+    return s === "GMT" ? "GMT+0" : s;
+  } catch {
+    return "GMT+0";
+  }
+}
+const offsetMinutes = (g: string) => {
+  const m = g.match(/GMT([+-])(\d+)(?::(\d+))?/);
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+};
+export const regionName = (tz: string, lang: string) => {
+  const r = REGIONS.find((x) => x[0] === tz);
+  return r ? (lang === "ko" ? r[1] : r[2]) : tzCity(tz);
+};
+/** "서울 (GMT+9)" */
+export const regionLabel = (tz: string, lang: string) => `${regionName(tz, lang)} (${gmtOffset(tz)})`;
+/** the menu's zones, west to east; a zone chosen earlier that isn't a listed city stays selectable */
+export const regionOptions = (current: string) =>
+  [...new Set([...REGIONS.map((r) => r[0]), current])].sort((a, b) => offsetMinutes(gmtOffset(a)) - offsetMinutes(gmtOffset(b)));
 /** now as a Date whose local fields (date, hours…) read as the region's wall clock */
 export const wallNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
 export const today = () => ymd(wallNow());
