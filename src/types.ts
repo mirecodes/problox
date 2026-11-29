@@ -1,0 +1,102 @@
+export type MealKey = "b" | "s1" | "l" | "s2" | "d" | "e";
+export type GoalKey = "lean" | "bulk" | "cut";
+export type ModeKey = "am" | "pre" | "post" | "rest";
+export type Theme = "light" | "dark";
+export type Tab = "plan" | "log" | "goal";
+
+/** one ingredient: name, protein g, kcal */
+export interface Part {
+  n: string;
+  g: number;
+  k: number;
+}
+
+/** a food block that fills one meal slot */
+export interface Block {
+  id: string;
+  name: string;
+  desc: string;
+  p: number;
+  icon: string;
+  kcal: number;
+  parts: Part[];
+  /** true for today-only cards created from Food Chat */
+  custom?: boolean;
+}
+
+export interface Meal {
+  k: MealKey;
+  name: string;
+  goal: string;
+  where?: string;
+  items: Block[];
+}
+
+export interface GoalDef {
+  name: string;
+  /** recommended picks for this goal, shown as badges only */
+  sel: Partial<Record<MealKey, string | null>>;
+  snacks: { s1: boolean; s2: boolean };
+  note: string;
+}
+export type Goals = Record<GoalKey, GoalDef>;
+
+/** [meal key or "gym", "time · title", text] */
+export type Step = [string, string, string];
+export interface ModeDef {
+  rec: string[];
+  tag: string;
+  steps: Step[];
+  why: string;
+}
+export type Modes = Record<ModeKey, ModeDef>;
+
+/** [name, pack, count, unit, how] */
+export type Pack = [string, string, string, string, string];
+/** [korean, english original, author] */
+export type Quote = [string, string, string];
+
+export interface Profile {
+  h: number | "";
+  w: number | "";
+  m: number | "";
+  age: number | "";
+  sex: "" | "m" | "f";
+  act: "low" | "mid" | "high";
+  tw: number | "";
+  tm: number | "";
+  updated: number;
+}
+
+/** what the Log tab stores for one meal on one day */
+export interface LogItem {
+  m: MealKey;
+  skip?: boolean;
+  n?: string;
+  d?: string;
+  g?: number;
+  k?: number;
+  parts?: [string, number, number][];
+  /** user-entered (Food Chat) content: shown as written, never machine-translated */
+  c?: boolean;
+}
+export interface DayLog {
+  date: string;
+  items: LogItem[];
+}
+
+/** today-only picks, reset at midnight */
+export interface DayState {
+  date: string;
+  sel: Partial<Record<MealKey, string>>;
+  snacks: { s1: boolean; s2: boolean };
+  skips: MealKey[];
+  custom: Record<MealKey, Block[]>;
+}
+
+export interface ChatMsg {
+  r: "u" | "a";
+  t: string;
+  img?: string;
+  items?: { n: string; g: number }[];
+}
