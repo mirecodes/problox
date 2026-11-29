@@ -3,6 +3,7 @@ import { GOALS } from "../data/meals";
 import { bodyCalc, etaLine, fmt, num, RATE, recommend } from "../lib/calc";
 import { useAppState } from "../state";
 import type { GoalKey, Profile } from "../types";
+import { GoogleButton } from "./common";
 
 type NumField = "h" | "w" | "m" | "age" | "tw" | "tm";
 
@@ -83,9 +84,8 @@ export function GoalTab() {
   );
 }
 
-function Account({ cloudReady, email, synced, signIn, signOut }: { cloudReady: boolean; email: string; synced: boolean; signIn: (e: string) => Promise<string>; signOut: () => Promise<void> }) {
+function Account({ cloudReady, email, synced, signIn, signOut }: { cloudReady: boolean; email: string; synced: boolean; signIn: () => Promise<string>; signOut: () => Promise<void> }) {
   const { t } = useAppState();
-  const [val, setVal] = useState("");
   const [msg, setMsg] = useState("");
   return (
     <div className="card gcard" data-sec="Account" style={{ marginTop: "var(--sg)" }}>
@@ -93,23 +93,18 @@ function Account({ cloudReady, email, synced, signIn, signOut }: { cloudReady: b
       {!cloudReady ? (
         <p className="note">{t("Supabase가 설정되지 않아 이 브라우저에만 저장돼요. README의 설정 단계를 따라 주세요.")}</p>
       ) : email ? (
-        <div className="row" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <span>{email}</span>
           <span className="note" style={{ margin: 0 }}>{t(synced ? "기록과 신체 정보가 계정에 저장돼요." : "동기화 준비 중…")}</span>
           <button className="reset" onClick={() => signOut()}>{t("로그아웃")}</button>
         </div>
       ) : (
-        <form className="addf" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }} onSubmit={async (e) => {
-          e.preventDefault();
-          if (!val.includes("@")) return;
-          const err = await signIn(val.trim());
-          setMsg(err ? `${t("로그인 링크를 보내지 못했어요.")} (${err})` : t("메일함에서 로그인 링크를 눌러 주세요."));
-        }}>
-          <input type="email" required value={val} onChange={(e) => setVal(e.target.value)} placeholder="you@example.com" aria-label={t("이메일")} />
-          <button type="submit">{t("로그인 링크 받기")}</button>
-        </form>
+        <>
+          <p className="note" style={{ marginTop: 0 }}>{t("로그인하면 기록이 계정에 저장되고 Food Chat을 쓸 수 있어요.")}</p>
+          <GoogleButton label={t("Google로 로그인")} onClick={async () => { const err = await signIn(); setMsg(err ? `${t("로그인하지 못했어요.")} (${err})` : ""); }} />
+        </>
       )}
-      {msg && <p className="note">{msg}</p>}
+      {msg && <p className="note" style={{ color: "var(--e)" }}>{msg}</p>}
     </div>
   );
 }

@@ -142,9 +142,10 @@ function useApp() {
     pushChat(m: ChatMsg) {
       setChat((c) => ({ date: c.date, msgs: [...c.msgs, m].slice(-30) }));
     },
-    async signIn(email: string) {
+    /** Google OAuth: redirects to Google and back to this page */
+    async signIn() {
       if (!supabase) return "not_configured";
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
       return error ? error.message : "";
     },
     async signOut() {

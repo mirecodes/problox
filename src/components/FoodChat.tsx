@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { BY_KEY } from "../lib/calc";
 import { askLog, askRecalc, FoodApiError, shrinkImage } from "../lib/foodApi";
 import { useAppState } from "../state";
+import { GoogleButton } from "./common";
 import type { Block, MealKey, Part } from "../types";
 
 const ERR: Record<string, string> = {
   rate_limited: "요청이 많아요. 잠시 후 다시 보내 주세요.",
+  daily_limit: "오늘 쓸 수 있는 분석 횟수를 다 썼어요. 내일 다시 보내 주세요.",
   invalid_json: "답을 정리하지 못했어요. 음식 이름과 양을 조금 더 구체적으로 적어 주세요.",
-  not_signed_in: "로그인한 뒤에 쓸 수 있어요. 목표 탭에서 로그인해 주세요.",
+  not_signed_in: "Google로 로그인한 뒤에 쓸 수 있어요.",
   server_not_configured: "서버에 API 키가 설정되지 않았어요.",
   network: "서버에 연결하지 못했어요.",
 };
@@ -15,7 +17,9 @@ const errText = (e: unknown) => (e instanceof FoodApiError ? ERR[e.code] ?? `지
 const MEAL_KEY: Record<string, MealKey> = { 아침: "b", 점심: "l", 저녁: "d", 추가: "e", Breakfast: "b", Lunch: "l", Dinner: "d", Extra: "e" };
 
 export function FoodChat() {
-  const { day, chat, actions, t, prefs } = useAppState();
+  const { day, chat, actions, t, prefs, session, cloudReady } = useAppState();
+  const [authMsg, setAuthMsg] = useState("");
+  const locked = cloudReady && !session;
   const [text, setText] = useState("");
   const [img, setImg] = useState<{ full: string; thumb: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,7 +113,7 @@ export function FoodChat() {
             <p className="sub2">{t("목록에 없는 음식도 글이나 사진으로 보내면 Claude가 단백질을 추정해 오늘 기록에 넣어요.")}</p>
             <p className="sub2" style={{ fontSize: 13 }}>{t("대화는 매일")} <b style={{ color: "var(--ink)" }}>{t("자정(00:00, 취리히 시간)")}</b>{t("에 비워져요. 기록한 음식은 기록 탭에 그대로 남아요.")}</p>
           </div>
-          {missing.length > 0 && <button className="reset" type="button" disabled={busy} onClick={recalc}>{t("칼로리 빠진 기록 다시 계산")}</button>}
+          {missing.length > 0 && !locked && <button className="reset" type="button" disabled={busy} onClick={recalc}>{t("칼로리 빠진 기록 다시 계산")}</button>}
         </div>
         <div className="msgs" ref={boxRef} aria-live="polite">
           <div className="msg hint">{t('먹은 음식을 적거나 사진을 보내 주세요. 양을 같이 적으면 더 정확해요. 예: "닭갈비 덮밥 한 그릇, 우유 200ml"')}</div>
@@ -120,6 +124,13 @@ export function FoodChat() {
           ))}
           {busy && <div className="msg a">{t("단백질 계산 중…")}</div>}
         </div>
+        {locked ? (
+          <div className="signin-gate">
+            <p className="note" style={{ margin: 0 }}>{t("Food Chat은 로그인한 사용자만 쓸 수 있어요. 기록도 계정에 저장돼서 다른 기기에서 이어서 볼 수 있어요.")}</p>
+            <GoogleButton label={t("Google로 로그인")} onClick={async () => { const err = await actions.signIn(); setAuthMsg(err ? `${t("로그인하지 못했어요.")} (${err})` : ""); }} />
+            {authMsg && <p className="note" style={{ color: "var(--e)", margin: 0 }}>{authMsg}</p>}
+          </div>
+        ) : (<>
         {img && <div className="attach"><img src={img.thumb} alt="" />{t("사진 1장 첨부됨")}<button type="button" onClick={() => setImg(null)}>{t("빼기")}</button></div>}
         <form className="cin" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <button type="button" className="ibtn" aria-label={t("사진 첨부")} onClick={() => fileRef.current?.click()}>
@@ -138,6 +149,7 @@ export function FoodChat() {
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5l2.2 7.1L14 12l-8.8 1.4z" /></svg>
           </button>
         </form>
+        </>)}
       </div>
     </div>
   );

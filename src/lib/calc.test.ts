@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import type { DayState, Profile } from "../types";
+import { bodyCalc, plan, recommend, targets } from "./calc";
+
+const body: Profile = { h: 176, w: 75, m: "", age: 25, sex: "m", act: "mid", tw: "", tm: "", updated: 0 };
+const day = (skips: DayState["skips"]): DayState => ({
+  date: "2026-01-01",
+  sel: { b: "A1", l: "L1", d: "D1", e: "E1" }, // 32 + 37 + 44 + 28 g
+  snacks: { s1: false, s2: false },
+  skips,
+  custom: { b: [], s1: [], l: [], s2: [], d: [], e: [] },
+});
+const morning = new Date(2026, 0, 1, 5, 0);
+
+describe("targets", () => {
+  it("uses Mifflin-St Jeor × activity, rounded", () => {
+    expect(Math.round(bodyCalc(body).tdee)).toBe(2682);
+    expect(targets(body, "lean")).toMatchObject({ p: [135, 150], k: [2900, 3000] });
+  });
+});
+
+describe("skip redistribution", () => {
+  it("leaves the plan alone with no skips", () => {
+    const P = plan(day([]), 150, morning);
+    expect(P.note).toBe("");
+    expect(P.ord.every((k) => P.res[k].addG === 0)).toBe(true);
+  });
+
+  it("spreads a skipped breakfast over later meals up to each cap", () => {
+    const P = plan(day(["b"]), 150, morning);
+    expect(P.res.b.skipped).toBe(true);
+    expect([P.res.l.addG, P.res.d.addG, P.res.e.addG]).toEqual([11, 13, 11]);
+    expect(P.note).toContain("144g");
+    expect(P.note).toContain("못 채웠지만");
+  });
+
+  it("adds nothing when the rest already meets the goal", () => {
+    const P = plan(day(["b"]), 100, morning);
+    expect(P.ord.every((k) => P.res[k].addG === 0)).toBe(true);
+    expect(P.note).toContain("목표를 넘어요");
+  });
+});
+
+describe("strategy", () => {
+  it("picks lean from BMI alone", () => {
+    expect(recommend(body, bodyCalc(body)).rec).toBe("lean");
+  });
+  it("picks cut when the target weight is 2kg+ lower", () => {
+    const p = { ...body, tw: 70 };
+    expect(recommend(p, bodyCalc(p)).rec).toBe("cut");
+  });
+  it("picks bulk for a big weight gain at low BMI", () => {
+    const p = { ...body, w: 60, m: 25, tw: 70, tm: 27 };
+    expect(recommend(p, bodyCalc(p)).rec).toBe("bulk");
+  });
+});

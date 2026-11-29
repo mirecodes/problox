@@ -1,5 +1,6 @@
 // Vercel Edge Function: POST /api/food
-// Keeps the Anthropic API key on the server. When Supabase is configured, only signed-in users may call it.
+// Keeps the Anthropic API key on the server. When Supabase is configured, only signed-in users may call it,
+// at most FOOD_DAILY_LIMIT (default 50) times per day.
 export const config = { runtime: "edge" };
 
 interface CardCtx {
@@ -19,14 +20,22 @@ interface Body {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-async function signedIn(req: Request): Promise<boolean> {
+/** checks the user's token and counts this call (see bump_food_calls in supabase/schema.sql) */
+async function admit(req: Request): Promise<Response | null> {
   const url = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
-  if (!url || !anon) return true; // local development without Supabase
+  if (!url || !anon) return null; // local development without Supabase
   const auth = req.headers.get("authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) return false;
-  const r = await fetch(`${url}/auth/v1/user`, { headers: { authorization: auth, apikey: anon } });
-  return r.ok;
+  if (!auth.startsWith("Bearer ")) return json(401, { error: "not_signed_in" });
+  const r = await fetch(`${url}/rest/v1/rpc/bump_food_calls`, {
+    method: "POST",
+    headers: { authorization: auth, apikey: anon, "content-type": "application/json" },
+    body: "{}",
+  });
+  if (r.status === 401 || r.status === 403) return json(401, { error: "not_signed_in" });
+  if (!r.ok) return json(502, { error: "rate_check_failed" });
+  const n = Number(await r.json());
+  return n > (Number(process.env.FOOD_DAILY_LIMIT) || 50) ? json(429, { error: "daily_limit" }) : null;
 }
 
 function logPrompt(b: Body): string {
@@ -64,7 +73,8 @@ export default async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return json(500, { error: "server_not_configured" });
-  if (!(await signedIn(req))) return json(401, { error: "not_signed_in" });
+  const denied = await admit(req);
+  if (denied) return denied;
 
   let b: Body;
   try {

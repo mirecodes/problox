@@ -28,7 +28,11 @@ npx vercel dev               # UI + /api/food together
 
 1. Create a project at supabase.com.
 2. Open **SQL Editor**, paste `supabase/schema.sql`, run it. This creates `profiles` and `day_logs` with row level security (each user sees only their own rows).
-3. **Authentication → URL Configuration**: add your site URL (and `http://localhost:3000` / `http://localhost:5173` for dev) to the redirect URLs. Sign-in uses email magic links.
+3. **Google sign-in** (the only sign-in method):
+   - Google Cloud Console → APIs & Services → Credentials → **Create OAuth client ID** (type: Web application).
+   - Authorized redirect URI: `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (Supabase shows the exact value on the Google provider page).
+   - Supabase → **Authentication → Providers → Google**: enable it and paste the client ID and secret.
+   - Supabase → **Authentication → URL Configuration**: set the Site URL to your Vercel URL and add `http://localhost:3000` and `http://localhost:5173` to the redirect URLs.
 4. Copy **Project URL** and **anon key** from **Project Settings → API** into `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
 
 When someone signs in for the first time, logs that were saved only in their browser are copied into their account.
@@ -42,9 +46,10 @@ When someone signs in for the first time, logs that were saved only in their bro
 | `ANTHROPIC_API_KEY` | Vercel (server) | Required for Food Chat |
 | `ANTHROPIC_MODEL` | Vercel (server) | Optional, defaults to `claude-haiku-5-5` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Vercel (server) | When set, only signed-in users can call the API |
+| `FOOD_DAILY_LIMIT` | Vercel (server) | Optional, Food Chat calls per user per day (default 50) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Vercel + `.env.local` | Browser Supabase client |
 
-There is no rate limiting yet. Keep `SUPABASE_*` set on the server so anonymous visitors can't spend your API credits.
+Calls are counted per user per day (Zurich date) in the `food_calls` table. The limit only applies when `SUPABASE_*` is set on the server; without it anyone can spend your API credits.
 
 ## Deploy
 
