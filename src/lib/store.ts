@@ -119,11 +119,17 @@ export function cloudStore(sb: SupabaseClient, session: Session): Store {
   };
 }
 
-/** copy browser-only logs and body info into the account the first time someone signs in */
+/** copy browser-only logs (with their picks) and body info into the account; a day the account has newer stays */
 export async function migrateLocal(to: Store) {
   const local = await localStore.loadLogs();
   const remote = await to.loadLogs();
-  for (const d of Object.keys(local)) if (!remote[d] && local[d].items.length) await to.saveDay(local[d]);
+  for (const [d, log] of Object.entries(local)) {
+    const newer = !!log.plan && (remote[d]?.plan?.updated ?? 0) < log.plan.updated;
+    if ((!remote[d] && log.items.length) || newer) {
+      await to.saveDay(log);
+      if (log.plan) await to.savePlan(d, log.plan);
+    }
+  }
   const p = await localStore.loadProfile();
   if (p && !(await to.loadProfile())) await to.saveProfile(p);
 }

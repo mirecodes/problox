@@ -43,8 +43,9 @@ export function FoodChat() {
       });
       // limits are the same for every language (docs/i18n.md §4)
       const items: Part[] = (out.items ?? []).slice(0, 10)
-        .map((i) => ({ n: String(i.name ?? "").slice(0, 60), g: Math.round(Number(i.g) * 10) / 10, k: Math.max(0, Math.min(3000, Math.round(Number(i.kcal) || 0))) }))
-        .filter((i) => i.n && i.g > 0 && i.g <= 200);
+        .map((i) => ({ n: String(i.name ?? "").slice(0, 60), g: Math.max(0, Math.round((Number(i.g) || 0) * 10) / 10), k: Math.max(0, Math.min(3000, Math.round(Number(i.kcal) || 0))) }))
+        // protein or calories: cola, juice or an apple have ~0 g protein but still count toward kcal
+        .filter((i) => i.n && (i.g > 0 || i.k > 0) && i.g <= 200);
       const hr = wallNow().getHours();
       const code = String(out.meal ?? "").trim().toLowerCase();
       const meal: MealKey = code === "snack" ? (hr < 12 ? "s1" : "s2") : FROM_CODE[code] ?? (hr < 10 ? "b" : hr < 15 ? "l" : hr < 21 ? "d" : "e");

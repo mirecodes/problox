@@ -76,6 +76,16 @@ function useApp() {
   profileRef.current = profile;
   const logsRef = useRef(logs);
   logsRef.current = logs;
+  /** a failed write is tried again after 30 s (one timer at a time); both write effects depend on `retry` */
+  const [retry, setRetry] = useState(0);
+  const retryTimer = useRef(0);
+  const retryLater = () => {
+    if (retryTimer.current) return;
+    retryTimer.current = window.setTimeout(() => {
+      retryTimer.current = 0;
+      setRetry((n) => n + 1);
+    }, 30_000);
+  };
   /** chat per date for this session, so switching regions back and forth keeps each day's conversation */
   const chatsRef = useRef<Record<string, ChatMsg[]>>({});
 
@@ -110,16 +120,23 @@ function useApp() {
     }
     const cs = cloudStore(supabase, session);
     migrateLocal(cs).catch(() => {}).finally(() => setStore(cs));
-  }, [session]);
+  }, [session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps -- token refreshes keep the same user
 
   /* pull the account's copy: logs, profile (with goal and mode) and today's plan; the newer side wins */
   const pull = useCallback(async (s: Store) => {
     const [l, p, plan] = await Promise.all([s.loadLogs(), s.loadProfile(), s.loadPlan(today())]);
-    setLogs((cur) => ({ ...cur, ...l }));
+    // per day, the copy changed last wins: a pull must not hide a newer local day whose save hasn't landed yet
+    setLogs((cur) => {
+      const next = { ...cur };
+      for (const [date, log] of Object.entries(l)) if ((cur[date]?.plan?.updated ?? 0) <= (log.plan?.updated ?? 0)) next[date] = log;
+      return next;
+    });
     if (p && (p.updated ?? 0) > (profileRef.current.updated ?? 0)) {
       setProfileState({ ...DEFAULT_PROFILE, ...p });
       writeLocal(KEYS.profile, p);
       setPrefs((cur) => ({ ...cur, ...(p.goal ? { goal: p.goal } : {}), ...(p.mode ? { mode: p.mode } : {}), ...(validTz(p.tz) ? { tz: p.tz } : {}) }));
+    } else if (s.kind === "cloud" && (profileRef.current.updated ?? 0) > (p?.updated ?? 0)) {
+      s.saveProfile(profileRef.current).catch(() => {}); // edited here while saving failed: the account catches up
     }
     if (plan && plan.day.date === today() && plan.updated > (dayRef.current.updated ?? 0)) {
       setDay({ ...emptyDay(), ...plan.day, custom: { ...emptyDay().custom, ...plan.day.custom }, updated: plan.updated });
@@ -146,7 +163,9 @@ function useApp() {
     let live = true;
     (async () => {
       for (const d of pending) {
-        if ((logsRef.current[d.date]?.plan?.updated ?? 0) < (d.updated ?? 0)) {
+        // ask the account itself: `logs` can hold this browser's own copy of the day, which proves nothing
+        const remote = store.kind === "cloud" ? ((await store.loadPlan(d.date))?.updated ?? 0) : 0;
+        if (remote < (d.updated ?? 0)) {
           const plan: PlanSync = { day: d, chat: [], updated: d.updated ?? 0 };
           const log: DayLog = { date: d.date, items: planToLog(d, tg.p[0]), plan };
           await Promise.all([store.saveDay(log), store.savePlan(d.date, plan)]);
@@ -155,16 +174,23 @@ function useApp() {
         // the local store is only a stand-in while signed out or signing in: keep the day until the account has it
         if (store.kind === "cloud") writeLocal(KEYS.pending, readLocal<DayState[]>(KEYS.pending, []).filter((x) => x.date !== d.date || (x.updated ?? 0) > (d.updated ?? 0)));
       }
-    })().catch((e) => live && setSyncError(schemaError(e) ? "schema" : "save"));
+    })().catch((e) => {
+      if (live) setSyncError(schemaError(e) ? "schema" : "save");
+      retryLater();
+    });
     return () => {
       live = false;
     };
-  }, [hydrated, store, day.date]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hydrated, store, day.date, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* pick up changes made on another device: when the app comes back to the front, and every minute while open */
   useEffect(() => {
     if (store.kind !== "cloud") return;
-    const refresh = () => document.visibilityState === "visible" && pull(store).catch(() => {});
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      rolloverRef.current(); // a phone resumed the next morning moves to the new day before reading the account
+      pull(store).catch(() => {});
+    };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     const id = window.setInterval(refresh, 60_000);
@@ -185,36 +211,53 @@ function useApp() {
     if (!hydrated || !(day.updated ?? 0)) return;
     const key = store.kind + day.updated + JSON.stringify(items) + chat.msgs.length;
     if (key === lastSaved.current) return;
-    lastSaved.current = key;
     const plan: PlanSync = { day, chat: chat.msgs, updated: day.updated ?? Date.now() };
+    // the key is recorded only after the write landed, so a rerun that cancels this timer can't skip the save
     const id = window.setTimeout(() => {
       Promise.all([store.saveDay(log), store.savePlan(day.date, plan)])
-        .then(() => setSyncError(""))
-        .catch((e) => setSyncError(schemaError(e) ? "schema" : "save"));
+        .then(() => {
+          lastSaved.current = key;
+          setSyncError("");
+        })
+        .catch((e) => {
+          setSyncError(schemaError(e) ? "schema" : "save");
+          retryLater();
+        });
     }, 400);
     return () => window.clearTimeout(id);
-  }, [day, chat, tg.p, store, hydrated]);
+  }, [day, chat, tg.p, store, hydrated, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* midnight in the chosen region, or a region change that lands on another date: "today" moves, data stays.
      The new date's own saved picks (and this session's chat for it) come back; only an unused date starts blank. */
+  const rolloverRef = useRef(() => {});
+  rolloverRef.current = () => {
+    const d = today();
+    if (d === dayRef.current.date) return;
+    addPending(dayRef.current);
+    chatsRef.current[chatRef.current.date] = chatRef.current.msgs;
+    const saved = logsRef.current[d]?.plan?.day;
+    dayRef.current = saved ? { ...emptyDay(), ...saved, custom: { ...emptyDay().custom, ...saved.custom }, date: d } : emptyDay();
+    setDay(dayRef.current);
+    setViewDate(d);
+    setChat({ date: d, msgs: chatsRef.current[d] ?? [] });
+  };
   useEffect(() => {
-    const rollover = () => {
-      const d = today();
-      addPending(dayRef.current);
-      chatsRef.current[chatRef.current.date] = chatRef.current.msgs;
-      const saved = logsRef.current[d]?.plan?.day;
-      setDay(saved ? { ...emptyDay(), ...saved, custom: { ...emptyDay().custom, ...saved.custom }, date: d } : emptyDay());
-      setViewDate(d);
-      setChat({ date: d, msgs: chatsRef.current[d] ?? [] });
-    };
     if (day.date !== today()) {
-      rollover();
+      rolloverRef.current();
       return;
     }
+    const roll = () => rolloverRef.current();
     const n = wallNow();
     const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 5);
-    const id = window.setTimeout(rollover, next.getTime() - n.getTime());
-    return () => window.clearTimeout(id);
+    const id = window.setTimeout(roll, next.getTime() - n.getTime());
+    // phones pause timers in the background, so also check whenever the app comes back
+    document.addEventListener("visibilitychange", roll);
+    window.addEventListener("focus", roll);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("visibilitychange", roll);
+      window.removeEventListener("focus", roll);
+    };
   }, [day.date, prefs.tz]);
 
   /* the day shown in the Plan tab: today, or one of the last EDIT_DAYS days */
@@ -233,7 +276,11 @@ function useApp() {
     setLogs((l) => ({ ...l, [viewDate]: log }));
     Promise.all([store.saveDay(log), store.savePlan(viewDate, plan)])
       .then(() => setSyncError(""))
-      .catch((e) => setSyncError(schemaError(e) ? "schema" : "save"));
+      .catch((e) => {
+        addPending(next);
+        setSyncError(schemaError(e) ? "schema" : "save");
+        retryLater();
+      });
   };
 
   const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => {

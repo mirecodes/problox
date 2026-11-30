@@ -85,7 +85,7 @@ export default async function handler(req: Request): Promise<Response> {
     : P.recalc({ cards: cards || "[]" });
   content.push({ type: "text", text: sections.join("\n") });
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const ask = () => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
@@ -97,6 +97,12 @@ export default async function handler(req: Request): Promise<Response> {
       messages: [{ role: "user", content }],
     }),
   });
+  let r = await ask();
+  // a brief overload (529) or server error usually clears within a second: one retry before giving up
+  if (r.status >= 500) {
+    await new Promise((ok) => setTimeout(ok, 1200));
+    r = await ask();
+  }
   if (r.status === 429) return json(429, { error: "rate_limited" });
   if (!r.ok) return json(502, { error: "upstream_error" });
   const data = (await r.json()) as { stop_reason?: string; content?: { type: string; text?: string }[] };
