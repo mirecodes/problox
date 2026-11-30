@@ -19,9 +19,27 @@ const browserLang = typeof navigator !== "undefined" ? navigator.language.slice(
 const DEFAULT_PREFS: Prefs = { theme: null, lang: isLang(browserLang) ? browserLang : "en", tab: "plan", mode: "pre", goal: "lean", tz: DEVICE_TZ };
 // before anything reads today(): the stored region decides which day it is
 setTimeZone(readLocal<Partial<Prefs>>(KEYS.prefs, {}).tz);
+
+/* Days edited on this device that the account may not have yet. A day leaves this list only after the account
+   saved it, so a failed sync followed by a new date (which replaces the stored day) can't lose it. */
+function addPending(d: DayState) {
+  if (!(d.updated ?? 0)) return;
+  const rest = readLocal<DayState[]>(KEYS.pending, []).filter((x) => x.date !== d.date || (x.updated ?? 0) > (d.updated ?? 0));
+  if (!rest.some((x) => x.date === d.date)) rest.push(d);
+  writeLocal(KEYS.pending, rest.slice(-14));
+}
+{
+  const d = readLocal<DayState | null>(KEYS.day, null);
+  if (d && d.date !== today()) addPending(d); // read before the app replaces it with today's day
+}
 /** how many days back (besides today) the Plan tab can reopen and edit */
 export const EDIT_DAYS = 7;
 export const DEFAULT_PROFILE: Profile = { h: 176, w: 75, m: 37, age: "", sex: "", act: "mid", tw: "", tm: "", updated: 0 };
+/** a missing column or missing table grant: fixed by running supabase/schema.sql, not by retrying */
+const schemaError = (e: unknown) => {
+  const x = e as { message?: string; code?: string } | null;
+  return x?.code === "42501" || x?.code === "42703" || /plan|foods|permission denied|does not exist/i.test(String(x?.message ?? e));
+};
 const emptyDay = (): DayState => ({ date: today(), sel: {}, snacks: { s1: false, s2: false }, skips: [], custom: { b: [], s1: [], l: [], s2: [], d: [], e: [] }, updated: 0 });
 
 function loadDay(): DayState {
@@ -113,12 +131,35 @@ function useApp() {
     let live = true;
     setHydrated(false);
     pull(store)
-      .catch((e) => live && setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "load"))
+      .catch((e) => live && setSyncError(schemaError(e) ? "schema" : "load"))
       .finally(() => live && setHydrated(true));
     return () => {
       live = false;
     };
   }, [store, pull]);
+
+  /* upload days left over from earlier dates (see addPending); the account's newer copy wins */
+  useEffect(() => {
+    if (!hydrated) return;
+    const pending = readLocal<DayState[]>(KEYS.pending, []);
+    if (!pending.length) return;
+    let live = true;
+    (async () => {
+      for (const d of pending) {
+        if ((logsRef.current[d.date]?.plan?.updated ?? 0) < (d.updated ?? 0)) {
+          const plan: PlanSync = { day: d, chat: [], updated: d.updated ?? 0 };
+          const log: DayLog = { date: d.date, items: planToLog(d, tg.p[0]), plan };
+          await Promise.all([store.saveDay(log), store.savePlan(d.date, plan)]);
+          if (live) setLogs((l) => ({ ...l, [d.date]: log }));
+        }
+        // the local store is only a stand-in while signed out or signing in: keep the day until the account has it
+        if (store.kind === "cloud") writeLocal(KEYS.pending, readLocal<DayState[]>(KEYS.pending, []).filter((x) => x.date !== d.date || (x.updated ?? 0) > (d.updated ?? 0)));
+      }
+    })().catch((e) => live && setSyncError(schemaError(e) ? "schema" : "save"));
+    return () => {
+      live = false;
+    };
+  }, [hydrated, store, day.date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* pick up changes made on another device: when the app comes back to the front, and every minute while open */
   useEffect(() => {
@@ -149,7 +190,7 @@ function useApp() {
     const id = window.setTimeout(() => {
       Promise.all([store.saveDay(log), store.savePlan(day.date, plan)])
         .then(() => setSyncError(""))
-        .catch((e) => setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "save"));
+        .catch((e) => setSyncError(schemaError(e) ? "schema" : "save"));
     }, 400);
     return () => window.clearTimeout(id);
   }, [day, chat, tg.p, store, hydrated]);
@@ -159,6 +200,7 @@ function useApp() {
   useEffect(() => {
     const rollover = () => {
       const d = today();
+      addPending(dayRef.current);
       chatsRef.current[chatRef.current.date] = chatRef.current.msgs;
       const saved = logsRef.current[d]?.plan?.day;
       setDay(saved ? { ...emptyDay(), ...saved, custom: { ...emptyDay().custom, ...saved.custom }, date: d } : emptyDay());
@@ -191,7 +233,7 @@ function useApp() {
     setLogs((l) => ({ ...l, [viewDate]: log }));
     Promise.all([store.saveDay(log), store.savePlan(viewDate, plan)])
       .then(() => setSyncError(""))
-      .catch((e) => setSyncError(String(e?.message ?? e).includes("plan") ? "schema" : "save"));
+      .catch((e) => setSyncError(schemaError(e) ? "schema" : "save"));
   };
 
   const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => {

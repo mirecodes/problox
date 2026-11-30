@@ -31,6 +31,7 @@ export const KEYS = {
   chat: "problox:chat",
   profile: "problox:profile",
   logs: "problox:logs",
+  pending: "problox:pending",
 };
 
 /* ---------- logs & profile: Supabase when signed in, localStorage otherwise ---------- */

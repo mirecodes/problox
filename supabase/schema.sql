@@ -22,6 +22,10 @@ alter table public.day_logs add column if not exists plan jsonb;
 -- one readable line of what was eaten, e.g. "아침: 셰이크 세트 (프로틴 1스쿱, 바나나 1개) / 점심: …"
 alter table public.day_logs add column if not exists foods text;
 
+-- newer Supabase projects don't expose new tables to the API roles, so grant the signed-in role access explicitly;
+-- row-level security below still limits every user to their own rows. anon gets nothing.
+grant select, insert, update, delete on public.day_logs, public.profiles to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.day_logs enable row level security;
 
