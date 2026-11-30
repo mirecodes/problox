@@ -213,7 +213,7 @@ header[data-sec]{margin-top:24px}
 .slot .eat button{padding:5px 4px}
 .kc{font-family:"Noto Sans KR",sans-serif;font-size:13px!important;font-weight:600;color:var(--mute)!important;letter-spacing:0;white-space:nowrap;margin-left:5px;vertical-align:.12em}
 .goalbox{margin-top:40px}
-.gseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;border-radius:13px;background:var(--sf2);border:1px solid var(--line);max-width:380px}
+.gseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;border-radius:13px;background:var(--sf2);border:1px solid var(--line);max-width:380px}
 .gseg button{all:unset;cursor:pointer;text-align:center;padding:9px 6px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mute)}
 .gseg button:hover{color:var(--ink)}
 .gseg button[aria-pressed=true]{background:light-dark(#ffffff,#30343d);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.14)}
@@ -242,7 +242,7 @@ header[data-sec]{margin-top:24px}
 .rech h3{margin:0}
 .rech .pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:color-mix(in oklab,var(--l) 16%,transparent);color:var(--l)}
 .why2{margin:0 0 18px;padding-left:18px;color:var(--mute);font-size:14px;line-height:1.6}
-.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .opt{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:18px;background:var(--sf2);border:2px solid transparent}
 .opt:hover{border-color:var(--line)}.opt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .opt[aria-pressed=true]{border-color:var(--ink);background:var(--sf)}

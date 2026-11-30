@@ -111,6 +111,7 @@ export interface BodyCalc {
   lean: Targets;
   bulk: Targets;
   cut: Targets;
+  keep: Targets;
 }
 export function bodyCalc(p: Profile): BodyCalc {
   const h = num(p.h) ?? 176;
@@ -131,6 +132,8 @@ export function bodyCalc(p: Profile): BodyCalc {
     lean: { p: [r5(w * 1.8), r5(w * 2.0)], k: [r50(tdee * 1.05), r50(tdee * 1.15)] },
     bulk: { p: [r5(w * 1.8), r5(w * 2.2)], k: [r50(tdee * 1.1), r50(tdee * 1.2)] },
     cut: { p: [r5(w * 2.0), r5(w * 2.3)], k: [r50(tdee - w * 11), r50(tdee - w * 5.5)] },
+    // Maintain: maintenance ±5%; 1.6 g/kg is where the protein benefit for muscle levels off (Morton et al. 2018, BJSM 52:376)
+    keep: { p: [r5(w * 1.6), r5(w * 2.0)], k: [r50(tdee * 0.95), r50(tdee * 1.05)] },
   };
 }
 export const targets = (p: Profile, goal: GoalKey): Targets => bodyCalc(p)[goal];
@@ -262,7 +265,10 @@ export function recommend(p: Profile, c: BodyCalc): Rec {
     why.push({ k: "why.highBmi", v: { bmi } });
   } else {
     const gw = dw ?? 0, gm = dm ?? 0;
-    if (gw >= 6 && c.bmi < 23 && gm > 0 && gw > gm * 2.5) {
+    if (Math.abs(gw) < 1 && gm <= 0.3) {
+      rec = "keep";
+      why.push({ k: "why.keep" });
+    } else if (gw >= 6 && c.bmi < 23 && gm > 0 && gw > gm * 2.5) {
       rec = "bulk";
       why.push({ k: "why.bulk", v: { gw: f1(gw), gm: f1(gm) } });
     } else {
@@ -279,6 +285,7 @@ export const RATE: Record<GoalKey, { w: [number, number]; m: [number, number] }>
   lean: { w: [0.5, 1], m: [0.3, 0.5] },
   bulk: { w: [1.5, 2], m: [0.5, 0.7] },
   cut: { w: [-2, -1.5], m: [-0.2, 0] },
+  keep: { w: [-0.3, 0.3], m: [0, 0.2] },
 };
 /** "+0.5~+1kg per month → about 4 months to target (+3kg)" */
 export function etaLine(rng: [number, number], delta: number | null): Msg {

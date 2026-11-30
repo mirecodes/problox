@@ -1,5 +1,5 @@
 export type MealKey = "b" | "s1" | "l" | "s2" | "d" | "e";
-export type GoalKey = "lean" | "bulk" | "cut";
+export type GoalKey = "lean" | "bulk" | "cut" | "keep";
 export type ModeKey = "am" | "pre" | "post" | "rest";
 export type Theme = "light" | "dark";
 export type Tab = "plan" | "log" | "goal";

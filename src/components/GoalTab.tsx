@@ -1,3 +1,4 @@
+import { GOALS } from "../data/meals";
 import { bodyCalc, etaLine, fmt, num, RATE, recommend } from "../lib/calc";
 import { useAppState } from "../state";
 import type { GoalKey, Profile } from "../types";
@@ -20,7 +21,7 @@ export function GoalTab() {
       </span>
     </label>
   );
-  const perKg = prefs.goal === "cut" ? "2.0–2.3" : prefs.goal === "bulk" ? "1.8–2.2" : "1.8–2.0";
+  const perKg = { lean: "1.8–2.0", bulk: "1.8–2.2", cut: "2.0–2.3", keep: "1.6–2.0" }[prefs.goal];
 
   return (
     <section>
@@ -61,7 +62,7 @@ export function GoalTab() {
         <div className="rech"><h3>{t("goal.recommended", { goal: t(`goal.${R.rec}.name`) })}</h3><span className="pill">{t("goal.dataBased")}</span></div>
         <ul className="why2">{R.why.map((w) => <li key={w.k}>{t(w.k, w.v)}</li>)}</ul>
         <div className="opts">
-          {(["lean", "bulk", "cut"] as GoalKey[]).map((k) => {
+          {(Object.keys(GOALS) as GoalKey[]).map((k) => {
             const w = etaLine(RATE[k].w, R.dw), m = etaLine(RATE[k].m, R.dm);
             return (
               <button key={k} className="opt" aria-pressed={prefs.goal === k} onClick={() => setPref("goal", k)}>
