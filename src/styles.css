@@ -146,13 +146,20 @@ h1.logo{width:min(100%,480px);aspect-ratio:5898/780;background:var(--ink);-webki
 .sntog .chev{transform:rotate(90deg)}.sntog:focus-visible{outline:2px solid var(--ink)}
 .gymchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;color:var(--mute);font-size:12px;font-weight:700;border:1px dashed var(--line);border-radius:16px;white-space:nowrap}
 .gymchip svg{width:22px;height:22px;opacity:.55;filter:grayscale(1)}
-.guide{padding:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.guide{padding:18px;display:grid;gap:16px;margin-top:16px}
 .guide h3{grid-column:1/-1;margin:0;font-size:17px;font-weight:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .guide h3 span{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--sf2);color:var(--mute)}
-.step{padding:2px 0}
-.step b{display:block;font-size:15px}
-.step .w{font-size:13px;color:var(--mute);font-weight:700}
-.step p{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--mute)}
+/* workout tips: a timeline, across on wide screens and down on phones; the dot takes the meal's colour */
+.tline{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+.step{position:relative;min-width:0}
+.step .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.step .hd::after{content:"";flex:1;height:2px;border-radius:2px;background:var(--line)}
+.step:last-child .hd::after{display:none}
+.step .dot{flex:none;width:10px;height:10px;border-radius:50%;border:2.5px solid var(--c,var(--ink));background:var(--sf)}
+.step.gym .dot{background:var(--ink);border-color:var(--ink)}
+.step .w{flex:none;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--sf2);color:var(--ink);font-variant-numeric:tabular-nums}
+.step b{display:block;font-size:15px;font-weight:800}
+.step p{margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--mute)}
 .guide .why{grid-column:1/-1;margin:0;font-size:14px;padding:12px 14px;border-radius:12px;background:var(--sf2)}
 .packs{padding:18px;margin-top:16px}
 .packs h3,.shelf h2,.lcard h3{margin:0;font-size:17px;font-weight:900}
@@ -429,7 +436,13 @@ header[data-sec]{margin-top:24px}
 .note{font-size:13px;color:var(--mute);margin:14px 0 0}
 @media(prefers-reduced-motion:reduce){.slot.load .body{animation:none}.ring .arc,.bar i{transition:none}}
 @media(max-width:900px){.hero{grid-template-columns:1fr}.chatwrap{grid-template-columns:1fr}.ringcard{flex-direction:row;flex-wrap:wrap}.ring{max-width:200px}.logg{grid-template-columns:1fr}}
-@media(max-width:760px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))!important}.gymchip{grid-column:1/-1;flex-direction:row;padding:6px}.addsnack{grid-column:1/-1;flex-direction:row;border:1px dashed var(--line);padding:8px}.addsnack svg{transform:rotate(90deg)}.addsnack .p{display:none!important}.addsnack .a{display:block!important}.guide{grid-template-columns:1fr}}
+@media(max-width:760px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))!important}.gymchip{grid-column:1/-1;flex-direction:row;padding:6px}.addsnack{grid-column:1/-1;flex-direction:row;border:1px dashed var(--line);padding:8px}.addsnack svg{transform:rotate(90deg)}.addsnack .p{display:none!important}.addsnack .a{display:block!important}
+  .tline{grid-auto-flow:row;gap:0}
+  .step{padding:0 0 18px 24px}
+  .step:last-child{padding-bottom:0}
+  .step .hd{margin:0 0 6px -24px;gap:9px}
+  .step .hd::after{display:none}
+  .step:not(:last-child)::before{content:"";position:absolute;left:6.5px;top:22px;bottom:3px;width:2px;border-radius:2px;background:var(--line)}}
 @media(max-width:600px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:1fr}.chart{gap:2px}.col b{display:none}}
 
 /* header account button: a light runs around the border while signed in */

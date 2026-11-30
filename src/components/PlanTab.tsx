@@ -119,14 +119,18 @@ export function PlanTab() {
             ))}
           </div>
         </div>
-        {M.steps.map(([k, w], i) => {
-          const base = `mode.${prefs.mode}.step${i}`;
-          return (
-            <div key={w} className={`step ${k === "gym" ? "" : "c-" + k}`}>
-              <span className="w">{t(`${base}.when`)}</span><b>{t(w.includes(" · ") ? `${base}.title` : `${base}.when`)}</b><p>{t(`${base}.text`)}</p>
-            </div>
-          );
-        })}
+        <ol className="tline">
+          {M.steps.map(([k, w], i) => {
+            const base = `mode.${prefs.mode}.step${i}`;
+            return (
+              <li key={w} className={`step ${k === "gym" ? "gym" : "c-" + k}`}>
+                <div className="hd"><i className="dot" /><span className="w">{t(`${base}.when`)}</span></div>
+                <b>{t(w.includes(" · ") ? `${base}.title` : `${base}.when`)}</b>
+                <p>{t(`${base}.text`)}</p>
+              </li>
+            );
+          })}
+        </ol>
         <p className="why">{t(`mode.${prefs.mode}.why`)}</p>
       </div>
 
