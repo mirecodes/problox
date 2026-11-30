@@ -163,8 +163,11 @@ function useApp() {
     let live = true;
     (async () => {
       for (const d of pending) {
-        // ask the account itself: `logs` can hold this browser's own copy of the day, which proves nothing
-        const remote = store.kind === "cloud" ? ((await store.loadPlan(d.date))?.updated ?? 0) : 0;
+        // ask the store itself: `logs` can hold this browser's copy of the day, which proves nothing to the account.
+        // Signed out, the store's own copy counts, so a later edit of that day isn't overwritten by the queued one.
+        const remote = store.kind === "cloud"
+          ? ((await store.loadPlan(d.date))?.updated ?? 0)
+          : ((await store.loadLogs())[d.date]?.plan?.updated ?? 0);
         if (remote < (d.updated ?? 0)) {
           const plan: PlanSync = { day: d, chat: [], updated: d.updated ?? 0 };
           const log: DayLog = { date: d.date, items: planToLog(d, tg.p[0]), plan };
