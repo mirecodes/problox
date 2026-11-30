@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayState, Profile } from "../types";
-import { bodyCalc, plan, recommend, targets } from "./calc";
+import { BY_KEY, bodyCalc, plan, planToLog, recommend, targets } from "./calc";
 
 const body: Profile = { h: 176, w: 75, m: "", age: 25, sex: "m", act: "mid", tw: "", tm: "", updated: 0 };
 const day = (skips: DayState["skips"]): DayState => ({
@@ -42,6 +42,17 @@ describe("skip redistribution", () => {
     const P = plan(day(["b"]), 100, morning);
     expect(P.ord.every((k) => P.res[k].addG === 0)).toBe(true);
     expect(P.note).toEqual({ k: "note.skip.enough" });
+  });
+
+  it("never boosts a snack, and logs every block exactly as picked", () => {
+    const s2 = BY_KEY.s2.items[0];
+    const d: DayState = { ...day(["b"]), sel: { ...day([]).sel, s2: s2.id }, snacks: { s1: false, s2: true } };
+    const P = plan(d, 150, morning);
+    expect(P.res.s2.addG).toBe(0);
+    expect(P.res.l.addG).toBeGreaterThan(0);
+    const log = planToLog(d, 150);
+    expect(log.find((i) => i.m === "s2")).toMatchObject({ g: s2.p, k: s2.kcal });
+    expect(log.find((i) => i.m === "l")?.g).toBe(P.res.l.base);
   });
 });
 

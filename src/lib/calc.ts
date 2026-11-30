@@ -164,7 +164,8 @@ export function plan(day: DayState, goalMin: number, now = clockFor(day.date)) {
   if (lastSkip >= 0) {
     const kept = ord.filter((k) => !res[k].skipped).reduce((s, k) => s + res[k].base, 0);
     let left = Math.max(0, goalMin - kept);
-    const R = ord.slice(lastSkip + 1).filter((k) => !res[k].skipped && res[k].it && !isPast(k, now));
+    // only main meals get a suggested boost; a snack is logged exactly as picked
+    const R = ord.slice(lastSkip + 1).filter((k) => k !== "s1" && k !== "s2" && !res[k].skipped && res[k].it && !isPast(k, now));
     if (!left) note = { k: "note.skip.enough" };
     else if (!R.length) note = { k: "note.skip.noneLeft", v: { g: kept } };
     else {
@@ -223,10 +224,10 @@ export function planToLog(day: DayState, goalMin: number): LogItem[] {
     if (x.skipped) return [{ m: k, skip: true }];
     if (!x.it) return [];
     // stored text stays Korean (readable in the database); id and u let every language show its own names
+    // the skip boost is only a suggestion, so the log keeps the block exactly as picked
     const parts: [string, number, number][] = x.it.parts.map((p) => [p.n, p.g, p.k]);
-    if (x.addG) parts.push([`+ ${ADD[x.it.id]?.[0] ?? "같은 음식 ⅓만큼"} ×${x.units}`, x.addG, Math.round(x.addG * 6)]);
-    return [{ m: k, n: x.it.name, d: x.it.desc, g: x.base + x.addG, k: slotKcal(x), parts,
-      ...(x.it.custom ? { c: true } : { id: x.it.id, ...(x.addG ? { u: x.units } : {}) }) }];
+    return [{ m: k, n: x.it.name, d: x.it.desc, g: x.base, k: x.it.kcal, parts,
+      ...(x.it.custom ? { c: true } : { id: x.it.id }) }];
   });
 }
 

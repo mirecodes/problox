@@ -29,7 +29,7 @@ export function PlanTab() {
 
   const segs = P.ord.flatMap((k) => {
     const r = P.res[k];
-    return r.it && !r.skipped ? [{ c: colorKey(k), v: r.base + r.addG, kc: slotKcal(r) }] : [];
+    return r.it && !r.skipped ? [{ c: colorKey(k), v: r.base, kc: r.it.kcal }] : [];
   });
   const tot = segs.reduce((s, x) => s + x.v, 0);
   const ktot = segs.reduce((s, x) => s + x.kc, 0);
