@@ -252,7 +252,9 @@ header[data-sec]{margin-top:24px}
 .opt .big span{font-family:"Noto Sans KR",sans-serif;font-size:13px;color:var(--mute);font-weight:600;margin-left:4px}
 .opt .eta{font-size:13px;color:var(--mute);line-height:1.45}
 .opt .eta b{color:var(--ink);font-weight:700;margin-right:4px}
+@media(max-width:360px){.opt .eta{font-size:12px;letter-spacing:-.01em}}
 .opt .sel{font-size:12px;font-weight:700;color:var(--ink);margin-top:auto;padding-top:6px}
+@media(max-width:1200px){.opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.gg{grid-template-columns:1fr}.opts{grid-template-columns:1fr}}
 #tab-log .lcard{margin-top:var(--sg);padding:clamp(18px,2.5vw,28px)}
 #tab-log .lcard h3{margin:0;font-size:17px;font-weight:900}

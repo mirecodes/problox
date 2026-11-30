@@ -19,7 +19,7 @@ describe("targets", () => {
     expect(targets(body, "lean")).toMatchObject({ p: [135, 150], k: [2800, 3100] });
     expect(targets(body, "bulk")).toMatchObject({ k: [2950, 3200] });
     expect(targets(body, "cut")).toMatchObject({ k: [1850, 2250] });
-    expect(targets(body, "keep")).toMatchObject({ p: [120, 150], k: [2550, 2800] });
+    expect(targets(body, "keep")).toMatchObject({ p: [105, 135], k: [2550, 2800] });
   });
 });
 

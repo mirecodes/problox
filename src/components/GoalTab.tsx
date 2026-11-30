@@ -21,7 +21,7 @@ export function GoalTab() {
       </span>
     </label>
   );
-  const perKg = { lean: "1.8–2.0", bulk: "1.8–2.2", cut: "2.0–2.3", keep: "1.6–2.0" }[prefs.goal];
+  const perKg = { lean: "1.8–2.0", bulk: "1.8–2.2", cut: "2.0–2.3", keep: "1.4–1.8" }[prefs.goal];
 
   return (
     <section>

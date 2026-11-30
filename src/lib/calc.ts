@@ -132,8 +132,9 @@ export function bodyCalc(p: Profile): BodyCalc {
     lean: { p: [r5(w * 1.8), r5(w * 2.0)], k: [r50(tdee * 1.05), r50(tdee * 1.15)] },
     bulk: { p: [r5(w * 1.8), r5(w * 2.2)], k: [r50(tdee * 1.1), r50(tdee * 1.2)] },
     cut: { p: [r5(w * 2.0), r5(w * 2.3)], k: [r50(tdee - w * 11), r50(tdee - w * 5.5)] },
-    // Maintain: maintenance ±5%; 1.6 g/kg is where the protein benefit for muscle levels off (Morton et al. 2018, BJSM 52:376)
-    keep: { p: [r5(w * 1.6), r5(w * 2.0)], k: [r50(tdee * 0.95), r50(tdee * 1.05)] },
+    // Maintain: maintenance ±5%; protein 1.4–1.8 g/kg, the lower half of the ISSN range for training adults
+    // (Jäger et al. 2017, JISSN 14:20), since holding muscle needs less than building it
+    keep: { p: [r5(w * 1.4), r5(w * 1.8)], k: [r50(tdee * 0.95), r50(tdee * 1.05)] },
   };
 }
 export const targets = (p: Profile, goal: GoalKey): Targets => bodyCalc(p)[goal];
@@ -287,14 +288,14 @@ export const RATE: Record<GoalKey, { w: [number, number]; m: [number, number] }>
   cut: { w: [-2, -1.5], m: [-0.2, 0] },
   keep: { w: [-0.3, 0.3], m: [0, 0.2] },
 };
-/** "+0.5~+1kg per month → about 4 months to target (+3kg)" */
+/** "+0.5~+1kg/mo · ~4 mo" */
 export function etaLine(rng: [number, number], delta: number | null): Msg {
   const f = (v: number) => (v > 0 ? "+" : "") + v;
   const per = (rng[0] + rng[1]) / 2;
-  const range = rng[0] < 0 && rng[1] <= 0 ? `${rng[0]}~${rng[1]}` : `${f(rng[0])}~${f(rng[1])}`;
-  if (delta == null || Math.abs(delta) < 0.1) return { k: "eta.base", v: { range } };
-  const target = f(Math.round(delta * 10) / 10);
+  const range = rng[0] === -rng[1] ? `±${rng[1]}` : rng[0] < 0 && rng[1] <= 0 ? `${rng[0]}~${rng[1]}` : `${f(rng[0])}~${f(rng[1])}`;
+  // per 0 = a hold strategy: it neither reaches nor works against a target, so only the range is shown
+  if (delta == null || Math.abs(delta) < 0.1 || per === 0) return { k: "eta.base", v: { range } };
   return per !== 0 && Math.sign(per) === Math.sign(delta)
-    ? { k: "eta.months", v: { range, target, months: Math.max(1, Math.ceil(Math.abs(delta / per))) } }
-    : { k: "eta.opposite", v: { range, target } };
+    ? { k: "eta.months", v: { range, months: Math.max(1, Math.ceil(Math.abs(delta / per))) } }
+    : { k: "eta.opposite", v: { range } };
 }
